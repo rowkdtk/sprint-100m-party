@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b1220">
+  <title>🏃 100m 달리기 — 폰 컨트롤러</title>
+  <meta name="description" content="100m 달리기 폰 참가자 화면. 위쪽 미니 트랙을 보며 아래 초대형 버튼을 연타! TV 없이 폰만으로도 다 같이 달릴 수 있어요.">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/track.css">
+  <link rel="stylesheet" href="css/player.css">
+</head>
+<body class="player-page">
+
+  <!-- ================= 입장 화면 ================= -->
+  <section id="screen-join" class="p-screen p-scroll">
+    <div class="p-panel">
+      <h1>🏃 100m 달리기 <span style="color:var(--accent)">파티</span></h1>
+      <p class="p-sub">폰은 <b>컨트롤러</b>이자 <b>작은 전광판</b>!<br>위쪽 미니 트랙을 보며 아래 버튼을 연타하세요.</p>
+
+      <label class="p-label" for="join-nickname">닉네임 (최대 10자)</label>
+      <input id="join-nickname" class="p-input" type="text" maxlength="10" placeholder="예: 진주번개" autocomplete="off" autocapitalize="off" spellcheck="false">
+
+      <span class="p-label">캐릭터 선택</span>
+      <div id="join-char-grid" class="char-grid"></div>
+
+      <label class="p-label" for="join-room-code">방 코드 (4자리)</label>
+      <input id="join-room-code" class="p-input code-input" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off">
+      <p id="join-status" class="p-status info"></p>
+      <button id="btn-join" class="btn primary block" type="button">🏃 입장하기</button>
+
+      <div class="p-divider">또는</div>
+
+      <button id="btn-create-room" class="btn ghost block" type="button">📱 이 폰으로 방 만들기 (TV 없이!)</button>
+
+      <div class="p-divider">TV 없이 혼자서도</div>
+      <div class="solo-row">
+        <select id="solo-bots" aria-label="AI 봇 수">
+          <option value="1">AI 봇 1명 (2레인)</option>
+          <option value="3">AI 봇 3명 (4레인)</option>
+          <option value="5">AI 봇 5명 (6레인)</option>
+          <option value="7" selected>AI 봇 7명 (8레인 풀)</option>
+        </select>
+        <button id="btn-solo-start" class="btn primary" type="button">🤖 봇 연습!</button>
+      </div>
+
+      <details id="server-details" class="p-server-details">
+        <summary>⚙️ 실시간 서버 주소 직접 입력 (Firebase)</summary>
+        <div class="row">
+          <input id="join-db-input" class="p-input" type="url" placeholder="https://...firebasedatabase.app" autocomplete="off" spellcheck="false">
+          <button id="btn-join-db-save" class="btn ghost" type="button">저장</button>
+        </div>
+        <p style="margin:6px 0 0">보통은 TV나 방장 폰의 QR을 찍으면 자동으로 설정돼요. 직접 넣을 때만 열어 주세요.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= 참가자 대기 화면 ================= -->
+  <section id="screen-lobby" class="p-screen p-scroll hidden">
+    <div class="p-panel">
+      <h2>입장 완료! 🎉</h2>
+      <div class="big-room-code" id="lobby-room-code">0000</div>
+      <p class="p-me-line"><span class="p-me-char" id="lobby-my-char">🐰</span> <b id="lobby-my-name">나</b> · <span id="lobby-my-lane">1레인</span></p>
+      <p class="waiting-dots" id="lobby-wait-text">곧 경기가 시작돼요! 화면을 켜 두세요…</p>
+      <div id="lobby-people" class="people-chips"></div>
+      <button id="btn-lobby-leave" class="btn ghost block" type="button">나가기</button>
+      <p class="p-hint">TV 전광판이 있으면 TV를 보고, 없으면 경기가 시작될 때 이 폰 위쪽에 <b>미니 트랙</b>이 나타나요!</p>
+    </div>
+  </section>
+
+  <!-- ================= 폰 올인원 방(방장) 로비 ================= -->
+  <section id="screen-hjoin" class="p-screen p-scroll hidden">
+    <div class="p-panel">
+      <h2>📱 폰 올인원 방</h2>
+      <p class="p-sub">TV 없이 <b>이 폰이 방장</b>이에요!<br>친구들은 QR을 찍거나 방 코드를 입력해요.</p>
+      <div class="big-room-code" id="hjoin-code">0000</div>
+      <div class="hjoin-share">
+        <div id="hjoin-qr" class="qr-box"></div>
+        <div class="hjoin-share-info">
+          <button id="btn-hjoin-copy-code" class="btn ghost" type="button">코드 복사</button>
+          <button id="btn-hjoin-copy-link" class="btn ghost" type="button">링크 복사</button>
+          <p id="hjoin-url" class="hjoin-url"></p>
+        </div>
+      </div>
+      <h3>참가자 <span id="hjoin-count">1 / 8</span></h3>
+      <div id="hjoin-people" class="people-chips"></div>
+      <div class="hjoin-actions">
+        <button id="btn-hjoin-start" class="btn primary block big" type="button">🚀 경기 시작!</button>
+        <button id="btn-hjoin-close" class="btn ghost block" type="button">방 닫기</button>
+      </div>
+      <p class="p-hint">시작하면 이 폰도 1번 레인으로 함께 달려요!<br>위쪽 미니 트랙을 보며 아래 초대형 버튼을 연타!</p>
+    </div>
+  </section>
+
+  <!-- ================= 폰 올인원 레이스 화면 ================= -->
+  <section id="screen-race" class="p-screen hidden">
+    <div class="p-race-top">
+      <span id="p-room-badge" class="p-room-badge">봇 연습</span>
+      <span id="p-my-rank" class="p-my-rank">–위</span>
+      <span id="p-timer" class="p-timer">0.00초</span>
+    </div>
+    <div class="p-mini-wrap">
+      <div id="p-mini-track"></div>
+    </div>
+    <div class="p-hud">
+      <div class="p-hud-row">
+        <span id="p-my-label">나 · 🐰</span>
+        <span class="big" id="p-my-pos">0m</span>
+      </div>
+      <div class="p-progress"><div id="p-progress-fill"></div></div>
+    </div>
+    <div class="p-pads">
+      <button id="pad-left" class="tap-half" type="button" disabled>
+        <span class="arrow">👈</span><span class="word">달리기!</span><small>왼손으로 연타</small>
+      </button>
+      <button id="pad-right" class="tap-half" type="button" disabled>
+        <span class="arrow">👉</span><span class="word">달리기!</span><small>오른손으로 연타</small>
+      </button>
+    </div>
+    <div id="p-countdown" class="countdown-overlay hidden" aria-live="assertive">
+      <div id="p-countdown-num" class="countdown-num">3</div>
+    </div>
+    <div id="p-wait-banner" class="wait-banner hidden">🏁 결승! 결과 기다리는 중...</div>
+  </section>
+
+  <!-- ================= 결과 화면 ================= -->
+  <section id="screen-result" class="p-screen p-scroll hidden">
+    <div class="p-panel">
+      <h2 id="p-result-headline" class="p-result-headline">🏁 결과</h2>
+      <p id="p-result-sub" class="p-result-sub"></p>
+      <ol id="p-result-list" class="result-list"></ol>
+      <div id="p-result-last" class="result-last"></div>
+      <div class="p-result-actions">
+        <button id="btn-result-again" class="btn primary block" type="button">🔁 다시 달리기</button>
+        <button id="btn-result-home" class="btn ghost block" type="button">🏠 처음으로</button>
+        <button id="btn-result-leave" class="btn ghost block" type="button">🚪 방 나가기</button>
+      </div>
+      <p id="p-result-note" class="p-hint"></p>
+    </div>
+  </section>
+
+  <script src="js/config.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/bots.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/track.js"></script>
+  <script src="js/room-host.js"></script>
+  <script src="js/player.js"></script>
+</body>
+</html>

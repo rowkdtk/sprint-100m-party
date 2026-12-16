@@ -1,0 +1,320 @@
+/* ============================================================
+ * track.css — 트랙 스타일
+ *  .track-full  : TV 전광판용 1~8레인 트랙 (js/track.js variant:'full')
+ *  .mini-track  : 폰 올인원 화면 상단용 미니 트랙 (variant:'mini')
+ * ============================================================ */
+
+/* ===================== TV 전광판 트랙 ===================== */
+.track-full {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(6px, 1vh, 12px);
+  border-radius: 20px;
+  /* 잔디 프레임 (트랙 바깥쪽) */
+  background: repeating-linear-gradient(90deg, #2f9e44 0 26px, #2b9440 26px 52px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 16px 40px rgba(0, 0, 0, .3);
+  --name-w: clamp(112px, 13.5vw, 224px);
+  --runner-w: clamp(30px, 5.4vh, 58px);
+}
+/* 레인이 적을 때(2인 대결 등)는 캐릭터를 더 크게 */
+.track-full[data-lanes="2"] { --runner-w: clamp(48px, 11vh, 100px); --name-w: clamp(130px, 15vw, 230px); }
+.track-full[data-lanes="4"] { --runner-w: clamp(34px, 7vh, 68px); }
+
+.track-ruler {
+  display: grid;
+  grid-template-columns: var(--name-w) minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: clamp(20px, 3vh, 30px);
+  flex: 0 0 auto;
+  padding: 0 clamp(6px, 1vh, 12px);
+}
+.ruler-marks { position: relative; height: 100%; }
+.ruler-mark {
+  position: absolute;
+  bottom: 2px;
+  transform: translateX(-50%);
+  font-size: clamp(10px, 1.6vh, 14px);
+  font-weight: 800;
+  color: #ffe8c2;
+  background: rgba(0, 0, 0, .38);
+  padding: 1px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.ruler-mark.at-start { left: 0; transform: none; }
+.ruler-mark.at-finish { left: auto; right: 0; transform: none; color: #2a1700; background: var(--accent); }
+
+.track-field {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--name-w) minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* 왼쪽: 레인 번호 + 캐릭터 + 이름 */
+.lane-names {
+  display: grid;
+  grid-template-rows: repeat(var(--lanes, 4), minmax(0, 1fr));
+  gap: 4px;
+  min-height: 0;
+}
+.lane-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  border-left: 6px solid var(--lane-color, #fff);
+  background: rgba(0, 0, 0, .3);
+  font-weight: 800;
+  font-size: clamp(11px, 1.9vh, 17px);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lane-no {
+  flex: 0 0 auto;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 50%;
+  background: var(--lane-color, #fff);
+  color: #10131a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .85em;
+  font-weight: 900;
+}
+.lane-emoji { flex: 0 0 auto; font-size: 1.15em; }
+.lane-label { overflow: hidden; text-overflow: ellipsis; }
+
+/* 오른쪽: 실제 달리는 트랙 */
+.lane-runs {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(var(--lanes, 4), minmax(0, 1fr));
+  gap: 4px;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--track);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85);
+}
+.lane-run {
+  position: relative;
+  background: var(--track);
+  border-bottom: 2px solid rgba(255, 255, 255, .72);
+  min-height: 0;
+}
+.lane-run.alt { background: var(--track-2); }
+.lane-run:last-of-type { border-bottom: none; }
+
+/* 25 / 50 / 75m 세로선 */
+.marker-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.marker-layer .vline {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, .55);
+  transform: translateX(-1px);
+}
+
+/* 결승선 체커 무늬 */
+.finish-zone {
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  width: clamp(10px, 1.3vw, 18px);
+  z-index: 2;
+  background: repeating-conic-gradient(#ffffff 0 25%, #15171c 0 50%) 0 0 / 50% 50%;
+  box-shadow: -1px 0 0 rgba(255, 255, 255, .8);
+}
+
+/* 결승 테이프 (1등이 끊으면 양쪽으로 날아감) */
+.finish-tape {
+  position: absolute;
+  right: clamp(16px, 1.8vw, 28px);
+  top: 3%; bottom: 3%;
+  width: 8px;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tape-half {
+  flex: 1;
+  border-radius: 4px;
+  background: repeating-linear-gradient(180deg, #ffd166 0 8px, #ff9f1c 8px 16px);
+  box-shadow: 0 0 12px rgba(255, 209, 102, .75);
+  transition: transform .55s cubic-bezier(.2, .8, .3, 1), opacity .55s;
+}
+.track-full.tape-broken .tape-half.top { transform: translate(-52px, -36px) rotate(-58deg) scaleY(.55); opacity: 0; }
+.track-full.tape-broken .tape-half.bottom { transform: translate(-52px, 36px) rotate(58deg) scaleY(.55); opacity: 0; }
+
+/* 달리기 캐릭터 */
+.runner {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - var(--runner-w)) * var(--ratio, 0));
+  width: var(--runner-w);
+  height: var(--runner-w);
+  transform: translateY(-50%);
+  z-index: 5;
+  will-change: left;
+}
+.runner-avatar {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--lane-color, #fff);
+  border: 3px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--runner-w) * .56);
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
+}
+.runner.me .runner-avatar { box-shadow: 0 0 0 4px rgba(255, 209, 102, .85), 0 4px 10px rgba(0, 0, 0, .35); }
+.runner-feet {
+  position: absolute;
+  left: 50%;
+  bottom: -10%;
+  transform: translateX(-50%);
+  width: 64%;
+  display: flex;
+  justify-content: space-between;
+  z-index: 1;
+}
+.runner-foot {
+  width: 42%;
+  height: calc(var(--runner-w) * .24);
+  background: #1a1d24;
+  border: 2px solid #fff;
+  border-radius: 999px;
+}
+.runner.running .runner-avatar { animation: runnerBob .18s infinite alternate ease-in-out; }
+.runner.running .runner-foot.l { animation: footStep .18s infinite alternate ease-in-out; }
+.runner.running .runner-foot.r { animation: footStep .18s infinite alternate-reverse ease-in-out; }
+.runner.hop .runner-avatar { transform: translateY(-16%) scale(1.08) rotate(-5deg); }
+.runner.hop .runner-foot { transform: translateY(-30%); }
+@keyframes runnerBob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-7%) rotate(2deg); } }
+@keyframes footStep { from { transform: translateY(0); } to { transform: translateY(-55%); } }
+
+/* ===================== 폰 미니 트랙 ===================== */
+.mini-track {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 6px 6px;
+  border-radius: 14px;
+  background: repeating-linear-gradient(90deg, #2c8f40 0 14px, #28853b 14px 28px);
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2);
+}
+
+.mini-ruler {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 16px minmax(56px, 74px) minmax(0, 1fr) 30px;
+  gap: 4px;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #ffe8c2;
+  padding: 0 3px 3px;
+}
+.mini-ruler-rank { text-align: center; }
+.mini-ruler-marks { position: relative; height: 11px; }
+.mini-ruler-marks span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+}
+.mini-ruler-marks span.finish { transform: none; color: var(--accent); }
+
+.mini-lanes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--lanes, 4), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.mini-lane {
+  display: grid;
+  grid-template-columns: 16px minmax(56px, 74px) minmax(0, 1fr) 30px;
+  gap: 4px;
+  align-items: center;
+  min-height: 0;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--track);
+  border: 1px solid rgba(255, 255, 255, .4);
+  box-shadow: inset 3px 0 0 var(--lane-color, #fff);
+  overflow: hidden;
+}
+.mini-lane:nth-child(even) { background: var(--track-2); }
+.mini-lane.me { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--lane-color, #fff), 0 0 0 1px rgba(255, 183, 3, .6); }
+
+.mini-no { font-size: 9px; font-weight: 900; text-align: center; color: #fff; opacity: .92; }
+.mini-who { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: clamp(9px, 2.7vw, 12px); font-weight: 800; }
+.mini-emoji {
+  flex: 0 0 auto;
+  width: 1.7em; height: 1.7em;
+  border-radius: 50%;
+  background: var(--lane-color, #fff);
+  border: 1.5px solid #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: .92em; line-height: 1;
+}
+.mini-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-lane.me .mini-name { color: #ffd166; }
+
+.mini-run {
+  position: relative;
+  height: 92%;
+  min-height: 12px;
+  margin: 0 1px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .18);
+}
+.mini-marker { position: absolute; top: 8%; bottom: 8%; width: 1px; background: rgba(255, 255, 255, .42); }
+.mini-runner {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - 18px) * var(--ratio, 0));
+  width: 18px; height: 18px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--lane-color, #fff);
+  border: 1.5px solid #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; line-height: 1;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .45);
+  will-change: left;
+  z-index: 2;
+}
+.mini-runner.running { animation: miniBob .18s infinite alternate ease-in-out; }
+.mini-runner.hop { transform: translateY(-50%) scale(1.25); }
+@keyframes miniBob { from { margin-top: 0; } to { margin-top: -3px; } }
+
+.mini-rank {
+  font-size: 9px;
+  font-weight: 900;
+  text-align: center;
+  color: #ffe8c2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mini-lane.rank1 .mini-rank { color: #ffd166; }
+.mini-lane.finished .mini-rank { color: #7ee787; }
+.mini-lane.finished .mini-runner { animation: none; }

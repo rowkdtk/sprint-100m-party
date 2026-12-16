@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>🏃 100m 달리기 파티 — 전광판</title>
+  <meta name="description" content="모임·술자리용 100m 달리기 웹게임. TV 전광판 + 폰 연타 컨트롤러, AI 봇 연습, 2인 대결, 최대 8명 실시간 방.">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/track.css">
+  <link rel="stylesheet" href="css/host.css">
+</head>
+<body class="host-page">
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-emoji">🏃</span>
+        <span class="brand-name">100m 달리기 <em>PARTY</em></span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-fullscreen" class="icon-btn" type="button" title="전체 화면 (TV에 유용)">⛶</button>
+        <button class="icon-btn js-mute" type="button" title="소리 켜기/끄기">🔊</button>
+        <button id="btn-settings" class="pill-btn" type="button">⚙️ 실시간 방 서버 연결</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- ================= 홈 화면 ================= -->
+      <section id="screen-home" class="screen screen-home">
+        <div class="home-title-row">
+          <h1 class="home-title">모임·술자리용 <span>100m 달리기</span></h1>
+          <p class="home-sub">TV 큰 화면에 띄우고, 폰으로 연타하자! 🍻</p>
+        </div>
+
+        <div class="mode-cards">
+          <article class="mode-card solo">
+            <div class="mode-icon">🤖</div>
+            <h2>AI 봇과 연습·시연</h2>
+            <p>나 1명 + AI 봇과 바로 달려요.<br><b>Space</b> 키 또는 아래 <b>달리기!</b> 버튼을 연타!</p>
+            <div class="bot-picker" id="bot-picker">
+              <button class="bot-chip" type="button" data-bots="3">봇 3 (4레인)</button>
+              <button class="bot-chip" type="button" data-bots="5">봇 5 (6레인)</button>
+              <button class="bot-chip active" type="button" data-bots="7">봇 7 (8레인 풀)</button>
+            </div>
+            <button id="btn-start-solo" class="btn primary" type="button">🏁 바로 달리기!</button>
+          </article>
+
+          <article class="mode-card duo">
+            <div class="mode-icon">👥</div>
+            <h2>2인 분할 대결</h2>
+            <p>같은 화면에서 <b>1P vs 2P</b>!<br><b>1P: A / S</b> · <b>2P: K / L</b><br>또는 화면 아래 좌·우 버튼을 터치!</p>
+            <button id="btn-start-duo" class="btn primary" type="button">🔥 2인 대결 시작!</button>
+          </article>
+
+          <article class="mode-card online">
+            <div class="mode-icon">🌐</div>
+            <h2>실시간 방 (최대 8명)</h2>
+            <p>QR 찍고 각자 폰으로 입장!<br>TV에선 이 화면이 <b>전광판</b>이 돼요.<br>TV 없이 폰만으로도 OK — 폰에서 방 만들기!</p>
+            <div id="firebase-status" class="server-status">⚪ 실시간 서버 확인 중...</div>
+            <button id="btn-create-room" class="btn primary" type="button">📱 방 만들기 (4자리 코드 + QR)</button>
+          </article>
+        </div>
+
+        <p class="home-foot">💡 팁: 100m 완주에는 연타 <b id="home-tap-info">70</b>번! &nbsp;·&nbsp; 소리는 오른쪽 위 🔊 버튼으로 끌 수 있어요.</p>
+      </section>
+
+      <!-- ================= 로비 화면 (온라인 방) ================= -->
+      <section id="screen-lobby" class="screen screen-lobby hidden">
+        <div class="lobby-card">
+          <div class="lobby-left">
+            <p class="eyebrow">친구들은 폰 카메라로 QR을 찍거나 아래 주소로 접속!</p>
+            <div class="room-code-row">
+              <span class="room-code-label">방 코드</span>
+              <div class="room-code" id="lobby-code">0000</div>
+              <button id="btn-copy-code" class="pill-btn" type="button">코드 복사</button>
+            </div>
+            <div class="qr-box" id="lobby-qr"></div>
+            <div class="join-url-row">
+              <span id="lobby-url" class="join-url"></span>
+              <button id="btn-copy-link" class="pill-btn" type="button">링크 복사</button>
+            </div>
+            <p class="lobby-tip">💡 같은 와이파이가 아니어도 LTE/5G로 접속돼요. 최대 8명!</p>
+          </div>
+          <div class="lobby-right">
+            <h2>참가자 <span id="lobby-count">0 / 8</span></h2>
+            <div id="lobby-players" class="lobby-players"></div>
+            <div class="lobby-actions">
+              <button id="btn-lobby-start" class="btn primary big" type="button">🚀 경기 시작!</button>
+              <button id="btn-lobby-close" class="btn ghost" type="button">방 닫기</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 레이스 화면 ================= -->
+      <section id="screen-race" class="screen screen-race hidden">
+        <div class="race-topbar">
+          <span id="race-badge" class="race-badge">AI 봇 연습</span>
+          <div class="race-title">🏁 100m 달리기</div>
+          <div class="race-timer" id="race-timer">0.00초</div>
+          <button class="icon-btn js-mute" type="button" title="소리 켜기/끄기">🔊</button>
+          <button id="btn-race-home" class="pill-btn subtle" type="button">그만하기</button>
+        </div>
+
+        <div class="race-main">
+          <div id="race-track" class="race-track"></div>
+          <aside class="rank-board">
+            <h3>실시간 순위</h3>
+            <ol id="rank-list"></ol>
+          </aside>
+        </div>
+
+        <div class="tap-area" id="tap-area">
+          <button id="pad-solo" class="tap-pad tap-solo" type="button">🦶 달리기! <small>Space / 여기를 연타</small></button>
+          <button id="pad-p1" class="tap-pad tap-p1 hidden" type="button">1P 달리기! <small>A / S 번갈아</small></button>
+          <button id="pad-p2" class="tap-pad tap-p2 hidden" type="button">2P 달리기! <small>K / L 번갈아</small></button>
+        </div>
+
+        <div id="countdown" class="countdown-overlay hidden" aria-live="assertive">
+          <div id="countdown-num" class="countdown-num">3</div>
+        </div>
+
+        <div id="result" class="result-overlay hidden">
+          <div class="result-card">
+            <h2 class="result-title">🏁 결승!</h2>
+            <ol id="result-list" class="result-list"></ol>
+            <div id="result-last" class="result-last"></div>
+            <div class="result-actions">
+              <button id="btn-again" class="btn primary" type="button">🔁 다시 하기</button>
+              <button id="btn-result-home" class="btn ghost" type="button">🏠 모드 선택으로</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- ================= 설정 모달 ================= -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <h2 id="settings-title">⚙️ 실시간 방 서버 연결 (Firebase)</h2>
+      <p class="modal-desc">폰 여러 대가 같은 방에서 실시간으로 달리려면 <b>Firebase Realtime Database</b> 주소가 필요해요. 무료(Spark 요금제)로 만들 수 있고, 만드는 순서는 <b>README.md</b>에 초보자용으로 적어 두었어요.</p>
+      <label class="field-label" for="input-db-url">Firebase databaseURL</label>
+      <input id="input-db-url" class="text-input" type="url" placeholder="https://내프로젝트-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off" spellcheck="false">
+      <p id="settings-status" class="settings-status"></p>
+      <div class="modal-actions">
+        <button id="btn-save-db" class="btn primary" type="button">저장</button>
+        <button id="btn-test-db" class="btn ghost" type="button">연결 테스트</button>
+        <button id="btn-clear-db" class="btn ghost" type="button">지우기</button>
+        <button id="btn-close-settings" class="btn ghost right" type="button">닫기</button>
+      </div>
+      <p class="modal-note">저장한 주소는 이 브라우저(localStorage)에만 남고, QR 링크에도 함께 담겨서 폰은 따로 입력할 필요가 없어요. 코드(<code>js/config.js</code>)에 적어 두면 모든 기기에 자동 적용돼요.</p>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/bots.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/track.js"></script>
+  <script src="js/room-host.js"></script>
+  <script src="js/host.js"></script>
+</body>
+</html>
