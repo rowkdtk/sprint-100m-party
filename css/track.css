@@ -318,3 +318,13 @@
 .mini-lane.rank1 .mini-rank { color: #ffd166; }
 .mini-lane.finished .mini-rank { color: #7ee787; }
 .mini-lane.finished .mini-runner { animation: none; }
+
+/* 모바일 세로 화면에서 .track-full 이름칸 축소 -> 달리는 트랙 폭 확보 */
+@media (max-width: 760px) {
+  .track-full { --name-w: 82px; --runner-w: 24px; padding: 6px; border-radius: 14px; }
+  .track-full[data-lanes="2"] { --name-w: 92px; --runner-w: 36px; }
+  .track-full[data-lanes="4"] { --name-w: 86px; --runner-w: 28px; }
+  .lane-name { padding: 0 5px; gap: 4px; font-size: 11px; border-left-width: 4px; }
+  .track-ruler { padding: 0 4px; }
+  .ruler-mark { font-size: 9px; padding: 1px 4px; }
+}

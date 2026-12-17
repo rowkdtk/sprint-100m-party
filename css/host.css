@@ -345,3 +345,18 @@
 .result-title { margin: 0 0 10px; text-align: center; font-size: clamp(22px, 4vh, 36px); font-weight: 900; }
 .result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .result-note { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* 모바일 세로 화면에서도 트랙 폭을 최대한 넓게 확보 */
+@media (max-width: 760px) {
+  .race-main { flex-direction: column; gap: 6px; }
+  .rank-board { width: 100%; flex: 0 0 auto; padding: 6px 8px; border-radius: 12px; }
+  .rank-board h3 { display: none; }
+  #rank-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    max-height: 86px;
+  }
+  .rank-item { padding: 3px 6px; font-size: 11px; gap: 4px; border-left-width: 3px; }
+  .tap-area { height: 74px; }
+}
