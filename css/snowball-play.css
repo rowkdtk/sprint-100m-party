@@ -307,7 +307,9 @@ body.sb-phone {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.p-screen::-webkit-scrollbar { width: 0; height: 0; }
 .p-screen .p-inner {
   width: 100%;
   max-width: 460px;
