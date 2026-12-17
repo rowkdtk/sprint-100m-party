@@ -86,8 +86,8 @@ body.sb-phone {
 /* ---------- 미니 설원 ---------- */
 .p-arena {
   position: relative;
-  flex: 0 0 auto;
-  height: clamp(220px, 42vh, 380px);
+  flex: 1 1 auto;
+  min-height: 220px;
   margin: 0 10px;
   border-radius: 18px;
   overflow: hidden;
@@ -142,9 +142,7 @@ body.sb-phone {
   justify-content: center;
   flex-direction: column;
   gap: 4px;
-  background: rgba(4, 12, 26, .62);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(4, 12, 26, .58);
   font-weight: 900;
   color: #dbeeff;
   text-align: center;
@@ -157,8 +155,9 @@ body.sb-phone {
 
 /* ---------- 중간: 내 체력 + 타겟 + 피드 ---------- */
 .p-mid {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
+  max-height: 46vh;
   padding: 7px 10px 0;
   display: flex;
   flex-direction: column;
@@ -513,7 +512,7 @@ body.sb-phone {
 
 /* 아주 작은 화면 */
 @media (max-height: 660px) {
-  .p-arena { height: clamp(160px, 33vh, 250px); }
+  .p-arena { min-height: 170px; }
   .p-bottom .charge-btn { height: 74px; }
   .p-bottom .shield-btn { width: 62px; height: 62px; border-radius: 18px; }
   .p-bottom .random-btn { height: 62px; }
@@ -522,6 +521,6 @@ body.sb-phone {
   .char-grid { gap: 4px; }
 }
 @media (max-height: 560px) {
-  .p-arena { height: 150px; }
+  .p-arena { min-height: 140px; }
   .p-bottom .charge-btn { height: 66px; }
 }
