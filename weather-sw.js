@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'wx-shell-v2.1';
+var CACHE = 'wx-shell-v2.2';
 var SHELL = [
   './weather.html',
   './weather-manifest.json',
@@ -38,9 +38,13 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-function isShellAsset(url) {
-  return /\.(?:css|js|png|json)$/i.test(url.pathname) &&
+function inScope(url) {
+  return url.origin === self.location.origin &&
     url.pathname.indexOf('/sprint-100m-party/') === 0;
+}
+
+function isShellAsset(url) {
+  return /\.(?:css|js|png|json)$/i.test(url.pathname) && inScope(url);
 }
 
 self.addEventListener('fetch', function (event) {
@@ -51,10 +55,7 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
 
   // 외부 출처(API·타일·CDN)는 서비스 워커가 손대지 않고 그대로 네트워크로 통과시킨다.
-  if (url.origin !== self.location.origin) return;
-
-  // 앱 범위 밖 경로도 통과(다른 게임 페이지 등)
-  if (url.pathname.indexOf('/sprint-100m-party/') !== 0) return;
+  if (!inScope(url)) return;
 
   // 문서(HTML)는 네트워크 우선 — 최신본을 보여주고, 끊겼을 때만 캐시로 폴백.
   if (req.mode === 'navigate') {
@@ -74,17 +75,21 @@ self.addEventListener('fetch', function (event) {
 
   if (!isShellAsset(url)) return;
 
-  // 정적 자산은 캐시 우선 + 뒤에서 조용히 갱신(stale-while-revalidate).
+  // 정적 자산: 같은 URL 캐시가 있으면 즉시 주고 뒤에서 갱신(stale-while-revalidate).
+  // 단, ?v= 같은 쿼리가 바뀐 새 주소는 캐시에 없으므로 네트워크에서 새 파일을 받는다
+  // (배포 직후 옛 JS/CSS가 계속 나오는 문제 방지). 오프라인일 때만 쿼리를 무시한 캐시로 폴백.
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
+    caches.match(req).then(function (exact) {
       var net = fetch(req).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return res;
-      }).catch(function () { return hit; });
-      return hit || net;
+      }).catch(function () {
+        return exact || caches.match(req, { ignoreSearch: true });
+      });
+      return exact || net;
     })
   );
 });

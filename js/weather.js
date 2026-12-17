@@ -1444,9 +1444,9 @@
       state.offline = false;
       applyPayload(cached.data, true);
       updateStamp();
-      if (cached.age < FRESH_MS) {
+      if (cached.age < FRESH_MS && cached.data.air) {
         showFailures();
-        return; // 30분 이내 → 그대로 사용
+        return; // 30분 이내 → 그대로 사용 (대기질이 빠진 캐시는 새로 받는다)
       }
     }
 
