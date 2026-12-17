@@ -197,7 +197,7 @@
     c.beginPath(); c.arc(mx, my, mr * 4.6, 0, TAU); c.fill();
     c.fillStyle = '#f2f8ff';
     c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(195,215,235,0.22)';
+    c.fillStyle = 'rgba(195,215,235,0.14)';
     c.beginPath(); c.arc(mx - mr * 0.3, my - mr * 0.2, mr * 0.22, 0, TAU); c.fill();
     c.beginPath(); c.arc(mx + mr * 0.28, my + mr * 0.3, mr * 0.16, 0, TAU); c.fill();
 
@@ -238,10 +238,10 @@
 
     /* 설원 */
     var ground = c.createLinearGradient(0, horizon, 0, h);
-    ground.addColorStop(0, '#f7fcff');
-    ground.addColorStop(0.22, '#eaf5ff');
-    ground.addColorStop(0.62, '#d8eafb');
-    ground.addColorStop(1, '#bfd8ee');
+    ground.addColorStop(0, '#f0f8ff');
+    ground.addColorStop(0.22, '#e2f0fd');
+    ground.addColorStop(0.62, '#cfe4f7');
+    ground.addColorStop(1, '#b3d0e9');
     c.fillStyle = ground;
     c.beginPath();
     c.moveTo(0, horizon + h * 0.03);
@@ -269,7 +269,7 @@
       c.lineTo(w, h);
       c.lineTo(0, h);
       c.closePath();
-      c.fillStyle = d % 2 === 0 ? 'rgba(255,255,255,0.5)' : 'rgba(198,222,242,0.28)';
+      c.fillStyle = d % 2 === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(176,206,232,0.22)';
       c.fill();
     }
 
@@ -288,24 +288,12 @@
     c.fillStyle = fgShadow;
     c.fillRect(0, h * 0.86, w, h * 0.08);
 
-    /* 소나무 숲 — 두 줄로 살짝씩 다르게 */
-    var trees = this.compact ? 5 : 9;
-    for (var t = 0; t < trees; t++) {
-      var jit = (((t * 37) % 11) - 5) / 5;
-      var tx = (t + 0.5) / trees * w + jit * w * 0.02;
-      pine(c, tx, horizon + h * 0.06 + (t % 3) * h * 0.012, Math.min(w, h) * (0.075 + ((t * 7) % 5) * 0.009));
-    }
-    for (var t2 = 0; t2 < (this.compact ? 3 : 6); t2++) {
-      var tx2 = (t2 + 0.35) / 6 * w + w * 0.015;
-      pine(c, tx2, horizon + h * 0.035, Math.min(w, h) * (0.05 + (t2 % 3) * 0.007));
-    }
-
-    /* 페넌트 깃발 줄 — 넓은 화면에서만 */
+    /* 페넌트 깃발 줄 — 나무 뒤쪽에 걸어 둡니다 (넓은 화면만) */
     if (!this.compact && w >= 760) {
-      var fy = horizon + h * 0.05;
-      var sag = h * 0.055;
-      c.strokeStyle = 'rgba(245,252,255,0.65)';
-      c.lineWidth = Math.max(1.5, h * 0.0028);
+      var fy = horizon + h * 0.045;
+      var sag = h * 0.05;
+      c.strokeStyle = 'rgba(245,252,255,0.6)';
+      c.lineWidth = Math.max(1.5, h * 0.0026);
       c.beginPath();
       c.moveTo(0, fy);
       c.quadraticCurveTo(w * 0.5, fy + sag * 2, w, fy);
@@ -325,6 +313,18 @@
         c.fill();
         c.globalAlpha = 1;
       }
+    }
+
+    /* 소나무 숲 — 두 줄로 살짝씩 다르게 */
+    var trees = this.compact ? 5 : 9;
+    for (var t = 0; t < trees; t++) {
+      var jit = (((t * 37) % 11) - 5) / 5;
+      var tx = (t + 0.5) / trees * w + jit * w * 0.02;
+      pine(c, tx, horizon + h * 0.06 + (t % 3) * h * 0.012, Math.min(w, h) * (0.075 + ((t * 7) % 5) * 0.009));
+    }
+    for (var t2 = 0; t2 < (this.compact ? 3 : 6); t2++) {
+      var tx2 = (t2 + 0.35) / 6 * w + w * 0.015;
+      pine(c, tx2, horizon + h * 0.035, Math.min(w, h) * (0.05 + (t2 % 3) * 0.007));
     }
 
     /* 눈 반짝이 */
@@ -789,7 +789,7 @@
       var pp = this.popups[u];
       var age = (this.time - pp.t0) / pp.life;
       var a = age < 0.12 ? age / 0.12 : (1 - Math.max(0, (age - 0.6) / 0.4));
-      var size = Math.max(11, Math.min(w, h) * 0.05 * pp.size) * (1 + Math.max(0, 0.35 - age) * 1.6);
+      var size = Math.max(11, Math.min(w, h) * 0.042 * pp.size) * (1 + Math.max(0, 0.35 - age) * 1.5);
       c.save();
       c.globalAlpha = S.clamp(a, 0, 1);
       c.font = '900 ' + Math.round(size) + 'px ' + UI_FONT;
@@ -831,7 +831,7 @@
     var dist = Math.abs(b.x1 - b.x0);
     var arc = this.h * (0.20 + Math.min(0.12, dist / this.w * 0.14));
     var y = S.lerp(b.y0, b.y1, k) - Math.sin(Math.PI * k) * arc;
-    var base = Math.min(this.w, this.h) * 0.028 * b.size;
+    var base = Math.min(this.w, this.h) * 0.024 * b.size;
     var r = base * (0.8 + 0.5 * Math.sin(Math.PI * k));
 
     /* 잔상 */
@@ -886,7 +886,7 @@
 
     /* 그림자 */
     c.save();
-    c.globalAlpha = alive ? 0.28 : 0.16;
+    c.globalAlpha = alive ? 0.2 : 0.12;
     c.fillStyle = '#14304f';
     c.beginPath();
     c.ellipse(p.x, p.y + s * 0.42, s * 0.4, s * 0.13, 0, 0, TAU);
