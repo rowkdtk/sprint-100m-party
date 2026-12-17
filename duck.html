@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>🦆 오리 경주 — 커피 내기</title>
+  <meta name="description" content="폰 1대면 OK! 모임·회사 커피 내기용 오리 경주 웹게임. 이름만 넣고 출발하면 오리들이 알아서 헤엄쳐요. 2~16명.">
+  <meta name="theme-color" content="#062a3d">
+  <link rel="stylesheet" href="css/duck.css">
+</head>
+<body>
+  <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-emoji">🦆</span>
+        <span class="brand-name">오리 경주 <em>PARTY</em></span>
+      </div>
+      <div class="top-actions">
+        <span id="race-timer" class="race-timer hidden">0.0s</span>
+        <button id="btn-fullscreen" class="icon-btn" type="button" title="전체 화면 (TV에 유용)">⛶</button>
+        <button id="btn-mute" class="icon-btn js-mute" type="button" title="소리 켜기/끄기">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- ==================== 1) 설정 화면 ==================== -->
+      <section id="screen-setup" class="screen screen-setup">
+        <div class="setup-inner">
+          <div class="setup-hero">
+            <h1>🦆 오리 경주</h1>
+            <p>폰 1대만 있으면 OK! 이름만 넣고 출발하면 오리들이 알아서 헤엄쳐요.</p>
+          </div>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>참가자</h2>
+              <span id="player-count" class="count">0 / 16</span>
+            </div>
+
+            <div id="chips" class="chips"></div>
+            <p id="chips-empty" class="chips-empty">아직 참가자가 없어요. 아래에 이름을 넣어 주세요 👇</p>
+
+            <div class="add-row">
+              <textarea id="name-input" rows="2" maxlength="400" placeholder="한 명씩 넣고 [추가] (엔터)&#10;여러 명은 줄바꿈·쉼표로 붙여넣기 — 철수, 영희, 민수"></textarea>
+              <button id="btn-add" class="btn small" type="button">추가</button>
+            </div>
+            <p class="hint">2~16명까지 · 다음에 열면 최근 멤버가 그대로 있어요</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>내기</h2>
+            </div>
+            <div class="seg seg-2" id="bet-seg" role="group" aria-label="당첨 기준">
+              <button class="seg-btn" type="button" data-bet="last">☕ 꼴찌가 커피 쏘기<small>꼴찌 당첨</small></button>
+              <button class="seg-btn" type="button" data-bet="first">🏆 1등이 당첨<small>1등이 커피 받기</small></button>
+            </div>
+
+            <div class="card-head card-head-sub">
+              <h2>경주 길이</h2>
+            </div>
+            <div class="seg seg-3" id="len-seg" role="group" aria-label="경주 길이">
+              <button class="seg-btn" type="button" data-len="short">⚡ 짧게<small>약 12초</small></button>
+              <button class="seg-btn" type="button" data-len="normal">🦆 보통<small>약 20초</small></button>
+              <button class="seg-btn" type="button" data-len="long">🔥 쫄깃하게<small>약 30초</small></button>
+            </div>
+          </section>
+
+          <div class="start-wrap">
+            <button id="btn-start" class="btn start" type="button">🏁 경주 시작!</button>
+            <p id="start-hint" class="hint center">참가자를 2명 이상 넣어 주세요</p>
+          </div>
+
+          <p class="foot-note">소리는 오른쪽 위 🔊 버튼으로 끄고 켤 수 있어요 · TV/PC 큰 화면에서도 꽉 차게 나와요</p>
+        </div>
+      </section>
+
+      <!-- ==================== 2) 레이스 화면 ==================== -->
+      <section id="screen-race" class="screen screen-race hidden">
+        <div class="subtitle-wrap">
+          <div id="subtitle" class="subtitle">오리들이 물길로 모여듭니다…</div>
+        </div>
+
+        <div id="lanes" class="lanes"></div>
+
+        <div class="rankbar-wrap">
+          <div class="rankbar-label"><span id="rankbar-title">실시간 순위</span></div>
+          <div id="rankbar" class="rankbar"></div>
+        </div>
+
+        <div id="countdown" class="countdown hidden">
+          <span id="countdown-num" class="countdown-num">3</span>
+        </div>
+      </section>
+
+      <!-- ==================== 3) 결과 화면 ==================== -->
+      <section id="screen-result" class="screen screen-result hidden">
+        <div class="result-inner">
+          <div id="result-badge" class="result-badge">☕ 꼴찌 당첨!</div>
+
+          <div class="winner">
+            <div class="winner-duck" id="winner-duck"><span class="winner-tube"></span><span class="winner-hat">🎩</span><span class="winner-emoji">🦆</span></div>
+            <div class="winner-name" id="winner-name">이름</div>
+            <div class="winner-line" id="winner-line">오늘 커피는 이 사람이 쏩니다 ☕</div>
+          </div>
+
+          <ol id="result-list" class="result-list"></ol>
+
+          <div class="result-actions">
+            <button id="btn-again" class="btn primary" type="button">🔁 같은 멤버로 한 판 더</button>
+            <button id="btn-edit" class="btn ghost" type="button">✏️ 멤버/설정 바꾸기</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/duck.js"></script>
+</body>
+</html>
