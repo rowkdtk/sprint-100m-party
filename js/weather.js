@@ -2314,7 +2314,7 @@
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
   window.__wx = {
-    errors: [], dbg: [], state: state, version: 'v2.6',
+    errors: [], dbg: [], state: state, version: 'v2.7',
     // QA용 손잡이: 시계열 재계산·현재 카드 다시 그리기 (라이브 점검에서 사용)
     rebuild: function () { var ok = rebuildFromData(); if (ok) renderAll(); return ok; },
     tick: hourTick
