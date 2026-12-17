@@ -547,42 +547,46 @@
   function startOnlineRace() {
     var o = state.online;
     if (!o) return;
-    var list = (o.players || []).slice();
-    if (!list.length) {
-      sound.error();
-      alert('아직 입장한 참가자가 없어요. 폰으로 QR을 찍어 입장해 주세요!');
-      return;
-    }
     o.engine.stopLobbyWatch();
     var startBtn = $('#btn-lobby-start');
     startBtn.disabled = true;
 
-    o.engine.announceCountdown().then(function () {
-      // 서버 참가자 초기화 완료 → 레이스 화면 준비
-      var racers = list.map(S100.makeRacerFromPlayer);
-      racers.forEach(function (r) { r.taps = 0; r.progress = 0; r.finished = false; r.timeSec = null; });
-      prepareRace(racers, 'online');
+    // 로비 폴링이 조금 늦었을 수 있으니 시작 직전에 참가자 명단을 한 번 더 새로 읽어요.
+    Net.getPlayers(o.code).then(function (map) {
+      var list = S100.playersToList(map || {});
+      o.players = list;
+      if (!list.length) {
+        sound.error();
+        alert('아직 입장한 참가자가 없어요. 폰으로 QR을 찍어 입장해 주세요!');
+        if (state.screen === 'lobby') showLobby();
+        return null;
+      }
+      return o.engine.announceCountdown().then(function () {
+        // 서버 참가자 초기화 완료 → 레이스 화면 준비
+        var racers = list.map(S100.makeRacerFromPlayer);
+        racers.forEach(function (r) { r.taps = 0; r.progress = 0; r.finished = false; r.timeSec = null; });
+        prepareRace(racers, 'online');
 
-      runCountdown(function () {
-        // 출발! → host.json에 racing 기록 (engine이 시작 시각을 먼저 잡음)
-        o.engine.announceRace().catch(function () { /* 잠깐 끊겨도 화면은 진행 */ });
-        state.phase = 'racing';
-        state.raceStartPerf = o.engine.raceStartPerf;
-        state.lastFramePerf = performance.now();
-        state.endScheduled = false;
-        state.lastRankUpdate = 0;
-        state.lastTimerUpdate = 0;
+        runCountdown(function () {
+          // 출발! → host.json에 racing 기록 (engine이 시작 시각을 먼저 잡음)
+          o.engine.announceRace().catch(function () { /* 잠깐 끊겨도 화면은 진행 */ });
+          state.phase = 'racing';
+          state.raceStartPerf = o.engine.raceStartPerf;
+          state.lastFramePerf = performance.now();
+          state.endScheduled = false;
+          state.lastRankUpdate = 0;
+          state.lastTimerUpdate = 0;
 
-        o.engine.startRaceWatch(function (map) {
-          applyOnlinePlayers(map);
-        }, function () { /* 순간 오류는 넘김 */ });
+          o.engine.startRaceWatch(function (map2) {
+            applyOnlinePlayers(map2);
+          }, function () { /* 순간 오류는 넘김 */ });
 
-        state.rafId = requestAnimationFrame(frame);
+          state.rafId = requestAnimationFrame(frame);
+        });
       });
     }).catch(function (err) {
       sound.error();
       alert('경기를 시작하지 못했어요: ' + (err.message || err));
-      startBtn.disabled = false;
       if (state.screen === 'lobby') showLobby();
     });
   }
