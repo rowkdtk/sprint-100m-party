@@ -1886,7 +1886,7 @@
     Promise.all(tasks.map(function (p, ti) {
       return p.then(function (r) { return r; }).catch(function (e) {
         if (window.__wx) window.__wx.dbg.push(labels[ti] + ': ' + (e && e.name ? e.name : '?') + ' / ' + (e && e.message ? e.message : String(e)));
-        return { kind: 'error', error: e, timeout: !!(e && e.name === 'AbortError') };
+        return { kind: 'error', label: labels[ti], error: e, timeout: !!(e && e.name === 'AbortError') };
       });
     })).then(function (results) {
       if (reqId !== state.reqSeq) return;   // 그사이 다른 지역을 골랐으면 이 응답은 버린다
@@ -1902,7 +1902,7 @@
           air = r.data;
         } else {
           if (r && r.timeout) timedOut = true;
-          errs.push('일부 API 지연');
+          errs.push((r && r.label ? r.label : '일부 API') + ' 지연');
         }
       });
       if (timedOut) state.slow = true; else state.slow = false;
