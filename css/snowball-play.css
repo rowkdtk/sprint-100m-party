@@ -101,6 +101,7 @@ body.sb-phone {
   width: 100%;
   height: 100%;
   display: block;
+  z-index: 0;
 }
 .p-arena .arena-top {
   position: absolute;
