@@ -9,6 +9,17 @@ TV 큰 화면(전광판)에 트랙을 띄우고, 친구들은 각자 폰으로 Q
 - 💻 **소스 코드**: <https://github.com/rowkdtk/sprint-100m-party>
 - 빌드 도구 없음! 순수 HTML + CSS + JS 파일만으로 동작해요.
 
+> ⚠️ **수정 후 배포 주의**: 이 저장소의 GitHub Pages는 **`gh-pages` 브랜치**를 바라보고 있어요. 아래처럼 하면 한 번에 반영됩니다.
+> ```bash
+> ./deploy.sh "봇 속도 조정"          # main + gh-pages 둘 다 자동 push
+> ```
+> 스크립트를 안 쓰고 손으로 할 땬라면:
+> ```bash
+> git push                       # main 올리기
+> git push origin main:gh-pages  # 사이트에 반영! (1~2분 뒤 자동 배포)
+> ```
+> (저장소 → Settings → Pages에서 Branch를 `main` / `/ (root)`로 바꿔 두면, 이후엔 `git push`만으로 자동 배포돼요)
+
 ---
 
 ## 🎮 이렇게 놀아요
@@ -152,14 +163,20 @@ TV가 없는 술자리에서도 아무 문제 없어요.
 
 ### 4) 수정한 내용 배포하기
 
+**가장 간단한 방법 — 준비된 스크립트 사용 (main + 사이트 동시 배포)**
+```bash
+./deploy.sh "봇 속도 조정"
+```
+
+손으로 할 때:
 ```bash
 git add -A
 git commit -m "봇 속도 조정"
-git push
+git push                          # ① 소스(main) 올리기
+git push origin main:gh-pages      # ② 실제 사이트(gh-pages)에 반영
 ```
 push하고 1~2분 뒤 <https://rowkdtk.github.io/sprint-100m-party/> 에 자동 반영돼요.
-(GitHub 저장소 → **Actions** 탭에서 `pages build and deployment`가 초록불이면 성공!
-혹시 Pages가 꺼져 있다면 저장소 → **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `/ (root)` → Save**)
+(현재 GitHub Pages는 `gh-pages` 브랜치를 바라보고 있어서 ②번이 필요해요. 저장소 → **Settings → Pages → Branch**를 `main` / `/ (root)`로 바꿔 두면 ②번 없이 `git push`만으로도 배포됩니다. — **Actions** 탭에 `pages build and deployment`가 초록불이면 성공!)
 
 ---
 
@@ -169,6 +186,7 @@ push하고 1~2분 뒤 <https://rowkdtk.github.io/sprint-100m-party/> 에 자동 
 sprint-100m-party/
 ├── index.html        # 🖥 TV 전광판 화면 (홈 / 로비 / 레이스 / 결과 + 설정 모달)
 ├── player.html       # 📱 폰 참가자 화면 (입장 / 대기 / 폰 올인원 로비 / 미니 트랙 레이스 / 결과)
+├── deploy.sh         # 수정 후 main + gh-pages 한 번에 배포하는 스크립트
 ├── css/
 │   ├── common.css    # 색 변수(:root), 버튼, 카운트다운, 결과 목록, 모달 공통
 │   ├── track.css     # 트랙 스타일 (TV 전체 트랙 + 폰 미니 트랙)
