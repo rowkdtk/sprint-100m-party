@@ -181,14 +181,14 @@ body.sb-host #arena {
   pointer-events: none;
 }
 .screen > * { pointer-events: auto; }
-.screen.dim { background: radial-gradient(80% 80% at 50% 45%, rgba(4, 12, 26, .35), rgba(3, 9, 20, .82)); }
+.screen.dim { background: radial-gradient(80% 80% at 50% 45%, rgba(4, 12, 26, .28), rgba(3, 9, 20, .74)); }
 
 .card {
   width: min(760px, 96vw);
   max-height: 94dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: linear-gradient(180deg, rgba(15, 33, 60, .94), rgba(8, 18, 34, .97));
+  background: linear-gradient(180deg, rgba(17, 37, 66, .97), rgba(8, 18, 34, .985));
   border: 1px solid var(--line);
   border-radius: clamp(18px, 2.4vw, 28px);
   box-shadow: var(--shadow);
@@ -260,8 +260,8 @@ body.sb-host #arena {
 .mode-btn:hover { border-color: rgba(160, 225, 255, .55); box-shadow: 0 12px 30px rgba(30, 110, 180, .28); }
 .mode-btn:active { transform: translateY(2px) scale(.99); }
 .mode-btn .mb-icon { font-size: clamp(24px, 3.2vw, 34px); line-height: 1; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .4)); }
-.mode-btn .mb-title { font-size: clamp(14px, 1.7vw, 18px); font-weight: 900; }
-.mode-btn .mb-desc { font-size: clamp(10px, 1.2vw, 13px); color: #9db8d6; font-weight: 600; margin-top: 3px; line-height: 1.4; }
+.mode-btn .mb-title { display: block; font-size: clamp(14px, 1.7vw, 18px); font-weight: 900; line-height: 1.25; }
+.mode-btn .mb-desc { display: block; font-size: clamp(10px, 1.2vw, 13px); color: #9db8d6; font-weight: 600; margin-top: 3px; line-height: 1.4; }
 .mode-btn.primary {
   background: linear-gradient(180deg, rgba(70, 150, 220, .45), rgba(28, 70, 120, .75));
   border-color: rgba(150, 225, 255, .5);
