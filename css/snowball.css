@@ -558,6 +558,7 @@ h1, h2, h3, p { margin: 0; word-break: keep-all; }
 .charge-label {
   position: relative;
   z-index: 2;
+  padding: 0 clamp(36px, 7vw, 54px);
   font-size: clamp(14px, 2.1vw, 21px);
   font-weight: 900;
   letter-spacing: -.3px;

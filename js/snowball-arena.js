@@ -89,26 +89,45 @@
     this.flakes = flakes;
   };
 
-  function ridgePath(c, w, h, baseY, amp, seed) {
+  function ridgePath(c, w, h, baseY, amp, peaks, seed) {
     var s = seed || 1;
     var rnd = function () {
       s = (s * 9301 + 49297) % 233280;
       return s / 233280;
     };
-    c.beginPath();
-    c.moveTo(0, h);
-    c.lineTo(0, baseY);
-    var x = 0;
-    while (x < w) {
-      var step = w * (0.07 + rnd() * 0.09);
-      var peak = baseY - h * amp * (0.35 + rnd() * 0.85);
-      c.lineTo(x + step * 0.5, peak);
-      c.lineTo(x + step, baseY - h * amp * rnd() * 0.35);
-      x += step;
+    var pts = [];
+    for (var i = 0; i <= peaks; i++) {
+      var x = (i / peaks) * w * 1.08 - w * 0.04;
+      var t = (i === 0 || i === peaks) ? 0.3 : (0.4 + rnd() * 0.8);
+      pts.push({ x: x, y: baseY - h * amp * t });
     }
-    c.lineTo(w, baseY);
-    c.lineTo(w, h);
+    c.beginPath();
+    c.moveTo(-w * 0.06, h);
+    c.lineTo(pts[0].x, pts[0].y);
+    for (var j = 1; j < pts.length - 1; j++) {
+      var mx = (pts[j].x + pts[j + 1].x) / 2;
+      var my = (pts[j].y + pts[j + 1].y) / 2;
+      c.quadraticCurveTo(pts[j].x, pts[j].y, mx, my);
+    }
+    var lastP = pts[pts.length - 1];
+    c.lineTo(lastP.x, lastP.y);
+    c.lineTo(w * 1.06, h);
     c.closePath();
+  }
+
+  function drawRidge(c, w, h, baseY, amp, peaks, seed, color, snowW) {
+    ridgePath(c, w, h, baseY, amp, peaks, seed);
+    c.fillStyle = color;
+    c.fill();
+    /* 능선 위에 눈을 덮은 느낌: 산 안쪽만 잘라서 흰 선을 그음 */
+    c.save();
+    c.clip();
+    c.strokeStyle = 'rgba(240,250,255,0.82)';
+    c.lineWidth = Math.max(3, h * (snowW || 0.012));
+    c.lineJoin = 'round';
+    ridgePath(c, w, h, baseY, amp, peaks, seed);
+    c.stroke();
+    c.restore();
   }
 
   function pine(c, x, y, size) {
@@ -204,22 +223,10 @@
     }
 
     /* 먼 산 두 겹 — 눈 덮인 능선 */
-    ridgePath(c, w, h, horizon + h * 0.012, 0.18, 7);
-    c.fillStyle = '#2b5a86';
-    c.fill();
-    c.save();
-    c.strokeStyle = 'rgba(225,245,255,0.75)';
-    c.lineWidth = Math.max(1.2, h * 0.0022);
-    c.stroke();
-    c.restore();
-    ridgePath(c, w, h, horizon + h * 0.045, 0.11, 31);
-    c.fillStyle = '#1d466b';
-    c.fill();
-    c.save();
-    c.strokeStyle = 'rgba(200,235,255,0.55)';
-    c.lineWidth = Math.max(1, h * 0.0018);
-    c.stroke();
-    c.restore();
+    var mH = Math.min(h * 0.19, w * 0.26);
+    drawRidge(c, w, h, horizon + h * 0.012, mH / h, w > 900 ? 7 : 5, 7, '#2f5f8f', 0.014);
+    var mH2 = Math.min(h * 0.115, w * 0.17);
+    drawRidge(c, w, h, horizon + h * 0.045, mH2 / h, w > 900 ? 9 : 6, 31, '#1f4c73', 0.009);
 
     /* 지평선 빛 번짐 */
     var glowBand = c.createLinearGradient(0, horizon - h * 0.05, 0, horizon + h * 0.02);
@@ -281,8 +288,8 @@
       pine(c, tx, horizon + h * 0.062 + (t % 3) * h * 0.01, Math.min(w, h) * (0.085 + (t % 3) * 0.016));
     }
 
-    /* 페넌트 깃발 줄 */
-    if (!this.compact) {
+    /* 페넌트 깃발 줄 — 넓은 화면에서만 */
+    if (!this.compact && w >= 760) {
       var fy = horizon + h * 0.05;
       var sag = h * 0.055;
       c.strokeStyle = 'rgba(240,250,255,0.5)';
@@ -969,7 +976,7 @@
       c.font = '800 ' + Math.max(9, Math.round(s * 0.23)) + 'px ' + UI_FONT;
       c.textAlign = 'center';
       c.textBaseline = 'bottom';
-      var label = S.shortName(f.name, s > 60 ? 7 : 5);
+      var label = S.shortName(f.name, s > 78 ? 8 : (s > 46 ? 6 : 4));
       c.lineWidth = Math.max(2, s * 0.05);
       c.strokeStyle = 'rgba(6,16,30,0.8)';
       c.strokeText(label, p.x, barY - Math.max(2, s * 0.04));
