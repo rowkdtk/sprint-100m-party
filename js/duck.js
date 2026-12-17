@@ -631,13 +631,22 @@
   }
 
   function sizeDucks() {
-    var lane = el.lanes.querySelector('.lane .water');
-    if (!lane) return;
-    var h = lane.getBoundingClientRect().height;
+    var laneEl = el.lanes.querySelector('.lane');
+    if (!laneEl) return;
+    var laneH = laneEl.getBoundingClientRect().height;
+    if (!laneH) return;
+    // 물길 높이 상한: 참가자가 적으면 더 두퉁하게, 많으면 레인에 꽉 차게
+    var waterMax = laneH <= 80
+      ? laneH - 2
+      : Math.min(laneH - 2, Math.max(96, Math.min(170, laneH * 0.55)));
+    el.lanes.style.setProperty('--water-max', waterMax.toFixed(1) + 'px');
+
+    var wEl = laneEl.querySelector('.water');
+    var h = wEl ? wEl.getBoundingClientRect().height : 0;
     if (!h) return;
     var dw = Math.max(15, Math.min(74, h * 0.9));
     el.lanes.style.setProperty('--dw', dw.toFixed(1) + 'px');
-    // 이름 글씨는 레인 높이와 화면 폭 둘 다에 맞춰 키운다 (폰에서 잘리지 않게)
+    // 이름 글씨는 물길 높이와 화면 폭 둘 다에 맞춰 키운다 (폰에서 잘리지 않게)
     var fs = Math.max(8.5, Math.min(27, h * 0.3, window.innerWidth * 0.036));
     el.lanes.style.setProperty('--name-fs', fs.toFixed(1) + 'px');
   }

@@ -489,7 +489,7 @@ h1, h2, p { margin: 0; word-break: keep-all; }
 .water {
   position: relative;
   height: calc(100% - 2px);
-  max-height: 118px;
+  max-height: var(--water-max, 118px);
   align-self: center;
   border-radius: 999px;
   background-color: var(--water-2);
