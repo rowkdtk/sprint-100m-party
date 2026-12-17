@@ -45,6 +45,15 @@
     this._raf = 0;
     this._last = 0;
     this.resize();
+
+    /* 화면이 보였다/커졌다 하면 캔버스 크기를 다시 맞춤 (폰에서 display:none → 보일 때) */
+    var self = this;
+    if (window.ResizeObserver) {
+      try {
+        this._ro = new ResizeObserver(function () { self.resize(); });
+        this._ro.observe(this.cv);
+      } catch (e) { /* 무시 */ }
+    }
   }
 
   /* ============================ 크기 / 배경 ============================ */
