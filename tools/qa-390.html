@@ -1,4 +1,23 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><title>QA 390x844</title>
 <style>html,body{margin:0;padding:0;background:#1b1b1b}iframe{width:390px;height:844px;border:0;display:block}</style>
-</head><body><iframe id="f" src="../weather.html"></iframe></body></html>
+</head><body>
+<iframe id="f" src="../weather.html?v=qa"></iframe>
+<script>
+  // QA 도우미: #radar / #drone / #cmp 같은 해시로 그 카드까지 스크롤해서 390x844 화면을 캡처한다.
+  var f = document.getElementById('f');
+  f.addEventListener('load', function () {
+    var h = (location.hash || '').replace('#', '');
+    if (!h) return;
+    setTimeout(function () {
+      var w = f.contentWindow, d = f.contentDocument;
+      var map = { radar: '#radar-title', cmp: '#cmp-title', drone: '#verdict-card', tl: '#tl-title' };
+      var el = d.querySelector(map[h] || ('#' + h));
+      if (el) {
+        var y = el.getBoundingClientRect().top + w.scrollY - 8;
+        w.scrollTo(0, y);
+      }
+    }, 2500);
+  });
+</script>
+</body></html>
