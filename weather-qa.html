@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>weather.html QA — 390 / 1280 뷰포트 확인용(임시)</title>
+  <style>
+    html,body{ margin:0; background:#0a0f1a; }
+    .wrap{ display:flex; flex-direction:column; gap:14px; padding:12px; }
+    iframe{ border:1px solid #24405f; display:block; background:#0a0f1a; }
+    .lbl{ color:#8ea0bc; font:12px/1.4 system-ui,sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="lbl">PHONE 390x844</div>
+    <iframe id="phone" src="weather.html?qa=phone" width="390" height="844" title="phone"></iframe>
+    <div class="lbl">DESKTOP 1280x800</div>
+    <iframe id="desk" src="weather.html?qa=desk" width="1280" height="800" title="desktop"></iframe>
+  </div>
+</body>
+</html>
