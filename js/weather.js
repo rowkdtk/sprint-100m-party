@@ -170,7 +170,8 @@
       var any = false;
       for (var k = 0; k < VARS.length; k++) {
         var v = VARS[k];
-        var arr = H[v + '_' + apiKey];
+        // 모델을 하나만 요청하면 변수명에 접미사가 붙지 않고, 여러 모델을 한 번에 요청하면 _모델명이 붙는다.
+        var arr = H[v + '_' + apiKey] || H[v];
         var val = arr ? arr[i] : null;
         o[v] = (val === undefined) ? null : val;
         if (o[v] != null) any = true;
