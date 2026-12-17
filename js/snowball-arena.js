@@ -510,6 +510,72 @@
     return { x: p.x, y: p.y - p.s * 0.5, s: p.s, f: f };
   };
 
+  /* 이모지·눈덩이 스프라이트 캐시 — 매 프레임 큰 글자를 새로 그리면 느려서 한 번만 그려 둠 */
+  Arena.prototype.glyphSprite = function (glyph, size) {
+    var bucket = Math.max(16, Math.round(size / 8) * 8);
+    var key = glyph + '@' + bucket;
+    var cache = this._glyphs || (this._glyphs = {});
+    if (cache[key]) return cache[key];
+    var pad = Math.ceil(bucket * 0.28);
+    var s = bucket + pad * 2;
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(s * this.dpr);
+    cv.height = Math.round(s * this.dpr);
+    var c2 = cv.getContext('2d');
+    c2.scale(this.dpr, this.dpr);
+    c2.font = Math.round(bucket) + 'px ' + EMOJI_FONT;
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.fillText(glyph, s / 2, s / 2 + bucket * 0.03);
+    var sprite = { cv: cv, size: s, bucket: bucket };
+    cache[key] = sprite;
+    if (Object.keys(cache).length > 60) cache[key] = sprite; // 메모리 상한
+    return sprite;
+  };
+
+  Arena.prototype.drawGlyph = function (c, glyph, size, x, y) {
+    var sp = this.glyphSprite(glyph, size);
+    var drawSize = size * (sp.size / sp.bucket);
+    c.drawImage(sp.cv, x - drawSize / 2, y - drawSize / 2, drawSize, drawSize);
+  };
+
+  Arena.prototype.shieldSprite = function () {
+    if (this._shield) return this._shield;
+    var r = 64;
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(r * 2 * this.dpr);
+    cv.height = Math.round(r * 2 * this.dpr);
+    var c2 = cv.getContext('2d');
+    c2.scale(this.dpr, this.dpr);
+    var g = c2.createRadialGradient(r, r, r * 0.25, r, r, r);
+    g.addColorStop(0, 'rgba(150,240,255,0.02)');
+    g.addColorStop(0.62, 'rgba(120,225,255,0.2)');
+    g.addColorStop(0.93, 'rgba(180,245,255,0.55)');
+    g.addColorStop(1, 'rgba(180,245,255,0)');
+    c2.fillStyle = g;
+    c2.beginPath(); c2.arc(r, r, r, 0, TAU); c2.fill();
+    this._shield = { cv: cv, r: r };
+    return this._shield;
+  };
+
+  Arena.prototype.ballSprite = function () {
+    if (this._ball) return this._ball;
+    var r = 64;
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(r * 2 * this.dpr);
+    cv.height = Math.round(r * 2 * this.dpr);
+    var c2 = cv.getContext('2d');
+    c2.scale(this.dpr, this.dpr);
+    var g = c2.createRadialGradient(r - r * 0.35, r - r * 0.35, r * 0.12, r, r, r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.62, '#eef8ff');
+    g.addColorStop(1, '#b6d6f0');
+    c2.fillStyle = g;
+    c2.beginPath(); c2.arc(r, r, r * 0.96, 0, TAU); c2.fill();
+    this._ball = { cv: cv, r: r };
+    return this._ball;
+  };
+
   Arena.prototype.applyEvent = function (type, data) {
     data = data || {};
     if (type === 'throw') {
@@ -723,20 +789,14 @@
       var rr = mp.s * (0.1 + this.charging * 0.2);
       c.save();
       c.globalAlpha = 0.95;
-      var g = c.createRadialGradient(mp.x - rr * 0.3, mp.y - mp.s * 0.55 - rr * 0.3, rr * 0.2, mp.x, mp.y - mp.s * 0.55, rr);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.65, '#eaf6ff');
-      g.addColorStop(1, '#b9d8f2');
-      c.fillStyle = g;
-      c.beginPath(); c.arc(mp.x, mp.y - mp.s * 0.55, rr, 0, TAU); c.fill();
+      var bs = this.ballSprite();
+      c.drawImage(bs.cv, mp.x - rr, mp.y - mp.s * 0.55 - rr, rr * 2, rr * 2);
       c.strokeStyle = this.charging >= 0.8 ? 'rgba(255,209,102,0.95)' : 'rgba(140,210,255,0.7)';
       c.lineWidth = Math.max(1.5, mp.s * 0.03);
-      c.stroke();
+      c.beginPath(); c.arc(mp.x, mp.y - mp.s * 0.55, rr, 0, TAU); c.stroke();
       if (this.charging >= 0.8) {
         c.globalAlpha = 0.9;
-        c.font = Math.round(mp.s * 0.4) + 'px ' + EMOJI_FONT;
-        c.textAlign = 'center';
-        c.fillText('👑', mp.x, mp.y - mp.s * 0.55 - rr - mp.s * 0.12);
+        this.drawGlyph(c, '👑', mp.s * 0.34, mp.x, mp.y - mp.s * 0.55 - rr - mp.s * 0.12);
       }
       c.restore();
     }
@@ -855,13 +915,9 @@
     c.fill();
     c.restore();
 
-    var g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.7, '#eef8ff');
-    g.addColorStop(1, '#b6d6f0');
+    var g = this.ballSprite();
     c.save();
-    c.fillStyle = g;
-    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    c.drawImage(g.cv, x - r, y - r, r * 2, r * 2);
     if (b.kind === 'king') {
       c.strokeStyle = 'rgba(255,209,102,0.9)';
       c.lineWidth = Math.max(1.5, r * 0.14);
@@ -908,12 +964,11 @@
     /* 방패 */
     if (alive && f.shield) {
       c.save();
-      var sg = c.createRadialGradient(p.x, p.y - s * 0.1, s * 0.2, p.x, p.y - s * 0.1, s * 0.72);
-      sg.addColorStop(0, 'rgba(150,240,255,0.02)');
-      sg.addColorStop(0.7, 'rgba(120,225,255,0.22)');
-      sg.addColorStop(1, 'rgba(180,245,255,0.5)');
-      c.fillStyle = sg;
-      c.beginPath(); c.arc(p.x, p.y - s * 0.1, s * 0.72, 0, TAU); c.fill();
+      var shR = s * 0.78;
+      var shp = this.shieldSprite();
+      c.globalAlpha = 0.75 + Math.sin(t * 6) * 0.15;
+      c.drawImage(shp.cv, p.x - shR, p.y - s * 0.1 - shR, shR * 2, shR * 2);
+      c.globalAlpha = 1;
       c.strokeStyle = 'rgba(180,250,255,0.9)';
       c.lineWidth = Math.max(1.5, s * 0.028);
       c.setLineDash([s * 0.12, s * 0.12]);
@@ -941,23 +996,20 @@
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     var glyph = alive ? f.char : '⛄';
-    c.font = Math.round(s) + 'px ' + EMOJI_FONT;
     if (!alive) {
-      c.globalAlpha = 0.92;
-      c.shadowColor = 'rgba(150,220,255,0.9)';
-      c.shadowBlur = s * 0.25;
+      c.globalAlpha = 0.2;
+      c.fillStyle = '#8fd8ff';
+      c.beginPath(); c.arc(0, 0, s * 0.55, 0, TAU); c.fill();
+      c.globalAlpha = 0.95;
     }
-    c.fillText(glyph, 0, 0);
+    this.drawGlyph(c, glyph, s, 0, 0);
     c.restore();
 
     /* 얼음 결정 (탈락) */
     if (!alive) {
       c.save();
       c.globalAlpha = 0.7 + Math.sin(t * 3 + f.wob) * 0.2;
-      c.fillStyle = '#bfe8ff';
-      c.font = Math.round(s * 0.28) + 'px ' + EMOJI_FONT;
-      c.textAlign = 'center';
-      c.fillText('❄', p.x - s * 0.32, p.y - s * 0.5 + Math.sin(t * 2 + f.wob) * 6);
+      this.drawGlyph(c, '❄', Math.max(10, s * 0.28), p.x - s * 0.32, p.y - s * 0.5 + Math.sin(t * 2 + f.wob) * 6);
       c.restore();
     }
 
