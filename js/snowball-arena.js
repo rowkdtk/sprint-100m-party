@@ -445,13 +445,13 @@
       base = Math.min(this.w, this.h) * 0.15;
     } else if (this.h > this.w * 1.2) {
       /* 세로로 긴 화면(폰 전광판)에서는 캐릭터를 좀 더 크게 */
-      base = Math.min(this.w * 0.2, this.h * 0.1);
+      base = Math.min(this.w * 0.17, this.h * 0.09);
     } else {
-      base = Math.min(this.w, this.h) * 0.13;
+      base = Math.min(this.w, this.h) * 0.095;
     }
-    base = S.clamp(base, 16, 150);
+    base = S.clamp(base, 16, 130);
     var depth = 0.84 + (f.slot ? (f.slot.y - 0.4) : 0.2) * 0.5;
-    var countScale = S.clamp(3.3 / Math.sqrt(n), 0.55, 1.1);
+    var countScale = S.clamp(2.6 / Math.sqrt(n), 0.6, 1.25);
     return base * depth * countScale;
   };
 
@@ -859,7 +859,7 @@
       var pp = this.popups[u];
       var age = (this.time - pp.t0) / pp.life;
       var a = age < 0.12 ? age / 0.12 : (1 - Math.max(0, (age - 0.6) / 0.4));
-      var size = Math.max(11, Math.min(w, h) * 0.042 * pp.size) * (1 + Math.max(0, 0.35 - age) * 1.5);
+      var size = Math.max(11, Math.min(w, h) * 0.036 * pp.size) * (1 + Math.max(0, 0.35 - age) * 1.5);
       c.save();
       c.globalAlpha = S.clamp(a, 0, 1);
       c.font = '900 ' + Math.round(size) + 'px ' + UI_FONT;
@@ -1022,7 +1022,7 @@
     var showLabel = s >= 20;
     var barW = Math.max(18, s * 1.05);
     var barH = Math.max(3, s * 0.095);
-    var barY = p.y - s * 0.66 - (showLabel ? Math.max(9, s * 0.24) : 0);
+    var barY = p.y - s * 0.82 - (showLabel ? Math.max(9, s * 0.24) : 0);
     var hpk = alive ? S.clamp(f.hp / (f.maxHp || S.MAX_HP), 0, 1) : 0;
 
     c.save();
