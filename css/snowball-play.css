@@ -87,7 +87,7 @@ body.sb-phone {
 .p-arena {
   position: relative;
   flex: 0 0 auto;
-  height: clamp(200px, 37vh, 330px);
+  height: clamp(220px, 42vh, 380px);
   margin: 0 10px;
   border-radius: 18px;
   overflow: hidden;
@@ -192,7 +192,13 @@ body.sb-phone {
 .my-line .hp-num { font-variant-numeric: tabular-nums; min-width: 3.4em; text-align: right; color: #eaf6ff; }
 .my-line .kills { color: var(--gold); font-variant-numeric: tabular-nums; }
 
-/* 폰에서는 타겟 칩을 2열 카드 그리드로 (많은 인원도 한눈에) */
+/* 결과 화면 (전광판 공용 규칙이 flex라 폰에서는 세로로) */
+.sb-phone .result-hero {
+  display: block;
+  text-align: center;
+}
+.sb-phone .result-hero .big { margin-bottom: 4px; }
+.sb-phone .result-hero h2 { margin-top: 0; }
 .sb-phone .targets {
   flex: 1 1 auto;
   min-height: 0;
