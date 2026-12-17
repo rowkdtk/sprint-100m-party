@@ -635,8 +635,10 @@
     if (!lane) return;
     var h = lane.getBoundingClientRect().height;
     if (!h) return;
-    var dw = Math.max(15, Math.min(64, h * 0.96));
+    var dw = Math.max(15, Math.min(74, h * 0.9));
     el.lanes.style.setProperty('--dw', dw.toFixed(1) + 'px');
+    var fs = Math.max(9, Math.min(27, h * 0.3));
+    el.lanes.style.setProperty('--name-fs', fs.toFixed(1) + 'px');
   }
 
   /* ---------------- 진행률 계산 ---------------- */
@@ -912,7 +914,7 @@
     ctx.clearRect(0, 0, FX.w, FX.h);
 
     // 새 폭죽 발사
-    if (t < 5200 && rnd() < 0.09) {
+    if (t < 6500 && rnd() < 0.12) {
       burst(FX.w * (0.12 + rnd() * 0.76), FX.h * (0.12 + rnd() * 0.5));
     }
 
@@ -933,7 +935,7 @@
     }
     ctx.globalAlpha = 1;
 
-    if (t > 7000 && FX.parts.length === 0) {
+    if (t > 8500 && FX.parts.length === 0) {
       stopFireworks();
       return;
     }
@@ -947,12 +949,12 @@
     FX.startAt = performance.now();
     cancelAnimationFrame(FX.raf);
     FX.raf = requestAnimationFrame(fxFrame);
-    // 시작하자마자 3발
-    for (var i = 0; i < 3; i++) {
+    // 시작하자마자 4발
+    for (var i = 0; i < 4; i++) {
       setTimeout(function () {
         if (!FX.running) return;
-        burst(FX.w * (0.2 + rnd() * 0.6), FX.h * (0.15 + rnd() * 0.4));
-      }, i * 220);
+        burst(FX.w * (0.18 + rnd() * 0.64), FX.h * (0.15 + rnd() * 0.45));
+      }, i * 260);
     }
   }
 
