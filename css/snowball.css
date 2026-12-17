@@ -484,6 +484,12 @@ h1, h2, h3, p { margin: 0; word-break: keep-all; }
   pointer-events: none;
 }
 .controls > * { pointer-events: auto; }
+.controls .targets, .controls .control-main {
+  width: 100%;
+  max-width: 1080px;
+  margin-left: auto;
+  margin-right: auto;
+}
 .targets {
   display: flex;
   gap: 6px;

@@ -189,24 +189,28 @@
   S.slotLayout = function (n) {
     n = Math.max(1, Math.min(S.MAX_PLAYERS, n | 0));
     var out = [];
-    if (n === 1) { out.push({ x: 0.5, y: 0.66 }); return out; }
-    if (n === 2) { out.push({ x: 0.36, y: 0.66 }); out.push({ x: 0.64, y: 0.66 }); return out; }
+    if (n === 1) { out.push({ x: 0.5, y: 0.62 }); return out; }
+    if (n === 2) { out.push({ x: 0.38, y: 0.62 }); out.push({ x: 0.62, y: 0.62 }); return out; }
 
-    var cols = Math.ceil(Math.sqrt(n * 1.55));   // 3→3, 5→3, 8→4, 12→5, 16→5/6
-    cols = Math.max(2, Math.min(6, cols));
+    var cols = Math.ceil(Math.sqrt(n * 1.45));   // 5→3, 8→4, 12→5, 16→5
+    cols = Math.max(2, Math.min(5, cols));
     var rows = Math.ceil(n / cols);
+    // 줄마다 인원을 고르게 나눕니다 (16명이면 4·4·4·4)
+    var per = Math.floor(n / rows);
+    var extra = n % rows;
     var idx = 0;
     for (var r = 0; r < rows; r++) {
-      var count = Math.min(cols, n - r * cols);
+      var count = per + (r < extra ? 1 : 0);
+      if (count <= 0) continue;
       var rowT = rows === 1 ? 0.5 : r / (rows - 1);          // 0 = 멀리, 1 = 가까이
-      var y = 0.42 + rowT * 0.44;
-      var spread = 0.26 + rowT * 0.36;                        // 먼 줄은 좁게(원근)
+      var y = 0.40 + rowT * 0.36;
+      var half = count === 1 ? 0 : Math.min(0.40, 0.10 * (count - 1) + 0.07);
       for (var c = 0; c < count; c++) {
         var t = count === 1 ? 0.5 : c / (count - 1);
-        var jitter = ((r * 7 + c * 3) % 5 - 2) * 0.012;
+        var jitter = ((r * 7 + c * 3) % 5 - 2) * 0.008;
         out.push({
-          x: S.clamp(0.5 + (t - 0.5) * spread * 2 + jitter, 0.07, 0.93),
-          y: S.clamp(y + ((c % 2) ? 0.022 : -0.012) * (rows > 1 ? 1 : 0), 0.34, 0.9)
+          x: S.clamp(0.5 + (t - 0.5) * 2 * half + jitter, 0.10, 0.90),
+          y: S.clamp(y + ((c % 2) ? 0.014 : -0.008) * (rows > 1 ? 1 : 0), 0.34, 0.80)
         });
         idx++;
         if (idx >= n) break;

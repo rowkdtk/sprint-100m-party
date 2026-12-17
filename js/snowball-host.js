@@ -431,6 +431,8 @@
     showControls(false);
     hideCountdown();
     $('#fever-banner').classList.add('hidden');
+    $('#hud-fever').classList.add('hidden');
+    $('#hud-sudden').classList.add('hidden');
   }
 
   /* ============================ 프레임 루프 ============================ */

@@ -102,30 +102,27 @@
     c.closePath();
   }
 
-  function pine(c, x, y, size, snow) {
-    var w = size * 0.52;
-    c.fillStyle = '#123049';
+  function pine(c, x, y, size) {
+    c.fillStyle = '#1b4258';
+    c.fillRect(x - size * 0.035, y - size * 0.16, size * 0.07, size * 0.16);
     for (var i = 0; i < 3; i++) {
-      var ty = y - size * (0.18 + i * 0.24);
-      var tw = w * (1 - i * 0.22);
+      var top = y - size * (0.30 + i * 0.23);
+      var w = size * (0.40 - i * 0.06);
+      c.fillStyle = i === 0 ? '#133c55' : '#164258';
       c.beginPath();
-      c.moveTo(x, ty - size * 0.34);
-      c.lineTo(x + tw / 2, ty);
-      c.lineTo(x - tw / 2, ty);
+      c.moveTo(x, top - size * 0.32);
+      c.lineTo(x + w, top);
+      c.lineTo(x - w, top);
       c.closePath();
       c.fill();
-    }
-    c.fillStyle = 'rgba(60,110,150,0.9)';
-    c.fillRect(x - size * 0.03, y - size * 0.02, size * 0.06, size * 0.06);
-    if (snow !== false) {
-      c.fillStyle = 'rgba(240,250,255,0.85)';
-      for (var j = 0; j < 3; j++) {
-        var sy = y - size * (0.2 + j * 0.24);
-        var sw = w * (1 - j * 0.22) * 0.5;
-        c.beginPath();
-        c.ellipse(x, sy - size * 0.03, sw * 0.6, size * 0.035, 0, 0, TAU);
-        c.fill();
-      }
+      c.strokeStyle = 'rgba(235,248,255,0.88)';
+      c.lineWidth = Math.max(1, size * 0.045);
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(x - w * 0.84, top - size * 0.025);
+      c.lineTo(x, top - size * 0.30);
+      c.lineTo(x + w * 0.84, top - size * 0.025);
+      c.stroke();
     }
   }
 
@@ -140,13 +137,14 @@
     var horizon = h * 0.30;
 
     /* 하늘 */
-    var sky = c.createLinearGradient(0, 0, 0, horizon + h * 0.1);
-    sky.addColorStop(0, '#04091a');
-    sky.addColorStop(0.45, '#0a1c38');
-    sky.addColorStop(0.78, '#163a63');
-    sky.addColorStop(1, '#2f689a');
+    var sky = c.createLinearGradient(0, 0, 0, horizon + h * 0.04);
+    sky.addColorStop(0, '#04081a');
+    sky.addColorStop(0.34, '#081a34');
+    sky.addColorStop(0.66, '#123a61');
+    sky.addColorStop(0.88, '#2b6892');
+    sky.addColorStop(1, '#4a86ad');
     c.fillStyle = sky;
-    c.fillRect(0, 0, w, horizon + h * 0.12);
+    c.fillRect(0, 0, w, horizon + h * 0.06);
 
     /* 별 */
     var s = 12345;
@@ -171,7 +169,7 @@
     c.beginPath(); c.arc(mx, my, mr * 4.6, 0, TAU); c.fill();
     c.fillStyle = '#f2f8ff';
     c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(195,215,235,0.55)';
+    c.fillStyle = 'rgba(195,215,235,0.22)';
     c.beginPath(); c.arc(mx - mr * 0.3, my - mr * 0.2, mr * 0.22, 0, TAU); c.fill();
     c.beginPath(); c.arc(mx + mr * 0.28, my + mr * 0.3, mr * 0.16, 0, TAU); c.fill();
 
@@ -196,79 +194,105 @@
       c.restore();
     }
 
-    /* 먼 산 두 겹 */
-    ridgePath(c, w, h, horizon + h * 0.01, 0.16, 7);
-    c.fillStyle = '#16365c';
+    /* 먼 산 두 겹 — 눈 덮인 능선 */
+    ridgePath(c, w, h, horizon + h * 0.012, 0.18, 7);
+    c.fillStyle = '#2b5a86';
     c.fill();
-    ridgePath(c, w, h, horizon + h * 0.05, 0.1, 31);
-    c.fillStyle = '#102844';
-    c.fill();
-
-    /* 눈 덮인 산등성이 하이라이트 */
     c.save();
-    c.globalAlpha = 0.5;
-    ridgePath(c, w, h, horizon + h * 0.005, 0.145, 7);
-    c.strokeStyle = 'rgba(200,230,255,0.55)';
-    c.lineWidth = 1.4;
+    c.strokeStyle = 'rgba(225,245,255,0.75)';
+    c.lineWidth = Math.max(1.2, h * 0.0022);
+    c.stroke();
+    c.restore();
+    ridgePath(c, w, h, horizon + h * 0.045, 0.11, 31);
+    c.fillStyle = '#1d466b';
+    c.fill();
+    c.save();
+    c.strokeStyle = 'rgba(200,235,255,0.55)';
+    c.lineWidth = Math.max(1, h * 0.0018);
     c.stroke();
     c.restore();
 
+    /* 지평선 빛 번짐 */
+    var glowBand = c.createLinearGradient(0, horizon - h * 0.05, 0, horizon + h * 0.02);
+    glowBand.addColorStop(0, 'rgba(140,205,245,0)');
+    glowBand.addColorStop(0.7, 'rgba(165,220,250,0.22)');
+    glowBand.addColorStop(1, 'rgba(205,240,255,0.45)');
+    c.fillStyle = glowBand;
+    c.fillRect(0, horizon - h * 0.05, w, h * 0.07);
+
     /* 설원 */
     var ground = c.createLinearGradient(0, horizon, 0, h);
-    ground.addColorStop(0, '#e8f3ff');
-    ground.addColorStop(0.35, '#dbeafb');
-    ground.addColorStop(1, '#b7d0ea');
+    ground.addColorStop(0, '#f7fcff');
+    ground.addColorStop(0.22, '#eaf5ff');
+    ground.addColorStop(0.62, '#d8eafb');
+    ground.addColorStop(1, '#bfd8ee');
     c.fillStyle = ground;
     c.beginPath();
-    c.moveTo(0, horizon + h * 0.045);
-    c.bezierCurveTo(w * 0.3, horizon - h * 0.02, w * 0.7, horizon + h * 0.075, w, horizon + h * 0.03);
+    c.moveTo(0, horizon + h * 0.03);
+    c.bezierCurveTo(w * 0.3, horizon - h * 0.024, w * 0.7, horizon + h * 0.062, w, horizon + h * 0.022);
     c.lineTo(w, h); c.lineTo(0, h); c.closePath();
     c.fill();
 
-    /* 눈더미 그림자 */
-    for (var d = 0; d < (this.compact ? 5 : 9); d++) {
-      var dx = (d + 0.5) / 9 * w;
-      var dy = horizon + h * (0.16 + (d % 3) * 0.19);
-      c.globalAlpha = 0.5;
-      c.fillStyle = 'rgba(150,190,230,0.55)';
+    /* 지평선 바로 아래 옅은 그림자 */
+    var groundShade = c.createLinearGradient(0, horizon + h * 0.01, 0, horizon + h * 0.11);
+    groundShade.addColorStop(0, 'rgba(140,180,220,0.42)');
+    groundShade.addColorStop(0.5, 'rgba(150,190,225,0.16)');
+    groundShade.addColorStop(1, 'rgba(150,190,225,0)');
+    c.fillStyle = groundShade;
+    c.fillRect(0, horizon + h * 0.01, w, h * 0.11);
+
+    /* 부드러운 눈더미 */
+    for (var d = 0; d < (this.compact ? 4 : 7); d++) {
+      var dx = (d + 0.5) / 7 * w + ((d % 2) ? w * 0.03 : -w * 0.02);
+      var dy = horizon + h * (0.13 + (d % 3) * 0.2);
+      var dr = w * (0.12 + (d % 4) * 0.035);
+      c.save();
+      c.translate(dx, dy);
+      c.scale(1, 0.3);
+      var dg = c.createRadialGradient(0, 0, dr * 0.1, 0, 0, dr);
+      dg.addColorStop(0, 'rgba(255,255,255,0.92)');
+      dg.addColorStop(0.62, 'rgba(255,255,255,0.55)');
+      dg.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = dg;
+      c.beginPath(); c.arc(0, 0, dr, 0, TAU); c.fill();
+      c.restore();
+      c.save();
+      c.globalAlpha = 0.22;
+      c.fillStyle = '#9dc0e0';
       c.beginPath();
-      c.ellipse(dx, dy, w * (0.1 + (d % 4) * 0.03), h * 0.022, 0, 0, TAU);
+      c.ellipse(dx, dy + h * 0.012, dr * 0.55, h * 0.008, 0, 0, TAU);
       c.fill();
-      c.globalAlpha = 0.9;
-      c.fillStyle = 'rgba(255,255,255,0.85)';
-      c.beginPath();
-      c.ellipse(dx, dy - h * 0.012, w * (0.1 + (d % 4) * 0.03), h * 0.02, 0, 0, TAU);
-      c.fill();
-      c.globalAlpha = 1;
+      c.restore();
     }
 
     /* 소나무 숲 */
     var trees = this.compact ? 5 : 9;
     for (var t = 0; t < trees; t++) {
       var tx = (t + 0.5) / trees * w + (t % 2 ? w * 0.02 : -w * 0.015);
-      pine(c, tx, horizon + h * 0.05 + (t % 3) * h * 0.012, Math.min(w, h) * (0.085 + (t % 3) * 0.018));
+      pine(c, tx, horizon + h * 0.062 + (t % 3) * h * 0.01, Math.min(w, h) * (0.085 + (t % 3) * 0.016));
     }
 
     /* 페넌트 깃발 줄 */
     if (!this.compact) {
-      var fy = horizon + h * 0.045;
-      c.strokeStyle = 'rgba(240,250,255,0.55)';
-      c.lineWidth = 1.2;
+      var fy = horizon + h * 0.05;
+      var sag = h * 0.055;
+      c.strokeStyle = 'rgba(240,250,255,0.5)';
+      c.lineWidth = Math.max(1, h * 0.002);
       c.beginPath();
-      c.moveTo(0, fy + h * 0.02);
-      c.quadraticCurveTo(w * 0.5, fy + h * 0.13, w, fy + h * 0.015);
+      c.moveTo(0, fy);
+      c.quadraticCurveTo(w * 0.5, fy + sag * 2, w, fy);
       c.stroke();
       var flags = ['#ff595e', '#ffb703', '#8ac926', '#3a86ff', '#9b5de5', '#00b4d8'];
-      for (var p = 1; p < 16; p++) {
-        var tt = p / 16;
+      for (var p = 1; p < 18; p++) {
+        var tt = p / 18;
         var fx = w * tt;
-        var fyy = fy + h * 0.02 + Math.sin(Math.PI * tt) * h * 0.045;
+        var fyy = fy + tt * (1 - tt) * 4 * sag;
         c.fillStyle = flags[p % flags.length];
-        c.globalAlpha = 0.85;
+        c.globalAlpha = 0.9;
         c.beginPath();
-        c.moveTo(fx - w * 0.007, fyy);
-        c.lineTo(fx + w * 0.007, fyy);
-        c.lineTo(fx, fyy + h * 0.022);
+        c.moveTo(fx - w * 0.006, fyy);
+        c.lineTo(fx + w * 0.006, fyy);
+        c.lineTo(fx, fyy + h * 0.02);
         c.closePath();
         c.fill();
         c.globalAlpha = 1;
@@ -286,9 +310,9 @@
     c.globalAlpha = 1;
 
     /* 비네트 */
-    var vg = c.createRadialGradient(w * 0.5, h * 0.55, Math.min(w, h) * 0.32, w * 0.5, h * 0.55, Math.max(w, h) * 0.78);
+    var vg = c.createRadialGradient(w * 0.5, h * 0.55, Math.min(w, h) * 0.36, w * 0.5, h * 0.55, Math.max(w, h) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(3,10,22,0.55)');
+    vg.addColorStop(1, 'rgba(3,10,22,0.38)');
     c.fillStyle = vg;
     c.fillRect(0, 0, w, h);
 
@@ -386,10 +410,10 @@
 
   Arena.prototype.sizeOf = function (f) {
     var n = Math.max(1, this.fighters.length);
-    var base = Math.min(this.w, this.h) * (this.compact ? 0.185 : 0.17);
-    base = S.clamp(base, 16, 150);
+    var base = Math.min(this.w, this.h) * (this.compact ? 0.15 : 0.13);
+    base = S.clamp(base, 16, 132);
     var depth = 0.84 + (f.slot ? (f.slot.y - 0.4) : 0.2) * 0.5;
-    var countScale = S.clamp(3.1 / Math.sqrt(n), 0.52, 1.08);
+    var countScale = S.clamp(3.3 / Math.sqrt(n), 0.55, 1.1);
     return base * depth * countScale;
   };
 
