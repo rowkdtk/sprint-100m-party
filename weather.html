@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/wx-192.png">
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/weather.css?v=v2.9">
+  <link rel="stylesheet" href="css/weather.css?v=v2.10">
   <script>
     /* 테마 선(先)적용 — 라이트 모드에서 첫 페인트가 깜빡이지 않게 */
     try {
@@ -120,7 +120,7 @@
           <div class="cmp-legend" aria-label="모델 색상">
             <span class="chip ecmwf">ECMWF <em>유럽 9km</em></span>
             <span class="chip gfs">GFS <em>미국 NOAA</em></span>
-            <span class="chip jma">JMA <em>일본 5km</em></span>
+            <span class="chip jma">JMA <em>일본 5+20km</em></span>
           </div>
         </header>
 
@@ -137,7 +137,7 @@
           </table>
         </div>
         <p class="cmp-note" id="cmp-note">
-          표는 좌우로 스크롤돼요. 일부 모델이 주지 않는 항목은 <b>—</b>로 표시합니다 (JMA: 돌풍·고도풍·강수확률, ECMWF: 시정).
+          표는 좌우로 스크롤돼요. 일부 모델이 주지 않는 항목은 <b>—</b>로 표시합니다 (JMA: 돌풍·고도풍·강수확률·시정·CAPE 없음).
         </p>
       </section>
 
@@ -195,7 +195,7 @@
 
         <ul class="verdict-reasons" id="verdict-reasons"></ul>
         <p class="verdict-best" id="verdict-best"></p>
-        <p class="verdict-base">기준: DJI Air 3 내풍 한계 12 m/s · 판정값은 ECMWF를 기본으로, 돌풍·고도풍은 ECMWF/GFS 중 <b>큰 값(보수적)</b></p>
+        <p class="verdict-base">기준: DJI Air 3 내풍 한계 12 m/s · 기온·습도·이슬점·시정은 ECMWF(없으면 GFS·JMA), 바람·돌풍·강수·CAPE·날씨코드는 3모델 중 <b>더 위험한 값(보수적)</b></p>
       </section>
 
       <p class="wx-airwarn" role="note">
@@ -262,7 +262,7 @@
 
     <footer class="wx-footer">
       <p>
-        데이터 <b>Open-Meteo</b>(ECMWF IFS 9km · GFS · JMA MSM 5km) · <b>Open-Meteo 대기질</b>(PM10·PM2.5·UV) ·
+        데이터 <b>Open-Meteo</b>(ECMWF IFS 9km · GFS · JMA MSM 5km+GSM 20km) · <b>Open-Meteo 대기질</b>(PM10·PM2.5·UV) ·
         <b>RainViewer</b> 레이더 · <b>NOAA SWPC</b> Kp · 역지오코딩 <b>BigDataCloud</b> ·
         지도 © <b>Esri</b> (Dark/Light Gray Base · Reference)
       </p>
@@ -361,7 +361,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/weather.js?v=v2.9"></script>
+  <script src="js/weather.js?v=v2.10"></script>
   <script>
     // PWA: 홈 화면 추가 + 앱 껍데기 오프라인 캐시 (외부 API는 가로채지 않음)
     if ('serviceWorker' in navigator) {
