@@ -58,6 +58,7 @@
     // 첫 화면에서도 눈이 내리고 설원이 보이도록
     App.arena.setRoster([]);
     requestAnimationFrame(frame);
+    setInterval(gameTick, 33);
   }
 
   function wireUI() {
@@ -437,17 +438,23 @@
 
   /* ============================ 프레임 루프 ============================ */
 
-  function frame() {
+  /* 경기 엔진은 rAF와 별도의 타이머로도 돌립니다 —
+     TV 탭이 다른 탭 뒤로 가도(백그라운드 스로틀) 경기가 멈추지 않게 */
+  function gameTick() {
     var t = now();
     if (App.sim && App.status === 'play') {
       App.sim.update(t);
       App.arena.applySim(App.sim, t);
+      broadcastTick();
     }
+  }
+
+  function frame() {
     if (App.status === 'play' || App.status === 'over') updateHud();
     updateChargeUI(App.charging ? chargePower() : 0);
     if (App.status === 'play') {
-      broadcastTick();
       renderTargets(false);
+      updateShieldUI();
     }
     requestAnimationFrame(frame);
   }
