@@ -546,15 +546,22 @@
     }
   }
 
-  function addFeed(d) {
-    var killer = d.killerName;
-    if (!killer) {
-      P.roster.forEach(function (f) { if (f.id === d.byId) killer = f.name; });
-      if (P.sim) { var k = P.sim.get(d.byId); if (k) killer = k.name; }
+  function nameOf(id) {
+    var n = '';
+    P.roster.forEach(function (f) { if (f.id === id) n = f.name; });
+    if (!n && P.sim) {
+      var sf = P.sim.get(id);
+      if (sf) n = sf.name;
     }
+    return n;
+  }
+
+  function addFeed(d) {
+    var killer = d.killerName || nameOf(d.byId) || '사고';
+    var victim = d.name || nameOf(d.toId) || '선수';
     var line = document.createElement('div');
     line.className = 'fl';
-    line.innerHTML = '<b>' + S.esc(killer || '사고') + '</b> ❄️→ ' + S.esc(d.name || '선수') + ' 탈락!';
+    line.innerHTML = '<b>' + S.esc(killer) + '</b> ❄️→ ' + S.esc(victim) + ' 탈락!';
     var feed = $('#feed');
     feed.appendChild(line);
     while (feed.children.length > 2) feed.removeChild(feed.firstChild);

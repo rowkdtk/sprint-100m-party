@@ -224,9 +224,9 @@
 
     /* 먼 산 두 겹 — 눈 덮인 능선 */
     var mH = Math.min(h * 0.19, w * 0.26);
-    drawRidge(c, w, h, horizon + h * 0.012, mH / h, w > 900 ? 7 : 5, 7, '#2f5f8f', 0.014);
+    drawRidge(c, w, h, horizon + h * 0.012, mH / h, w > 900 ? 7 : 5, 7, '#2f5f8f', 0.008);
     var mH2 = Math.min(h * 0.115, w * 0.17);
-    drawRidge(c, w, h, horizon + h * 0.045, mH2 / h, w > 900 ? 9 : 6, 31, '#1f4c73', 0.009);
+    drawRidge(c, w, h, horizon + h * 0.045, mH2 / h, w > 900 ? 9 : 6, 31, '#1f4c73', 0.006);
 
     /* 지평선 빛 번짐 */
     var glowBand = c.createLinearGradient(0, horizon - h * 0.05, 0, horizon + h * 0.02);
@@ -257,43 +257,55 @@
     c.fillStyle = groundShade;
     c.fillRect(0, horizon + h * 0.01, w, h * 0.11);
 
-    /* 부드러운 눈더미 */
-    for (var d = 0; d < (this.compact ? 4 : 7); d++) {
-      var dx = (d + 0.5) / 7 * w + ((d % 2) ? w * 0.03 : -w * 0.02);
-      var dy = horizon + h * (0.13 + (d % 3) * 0.2);
-      var dr = w * (0.12 + (d % 4) * 0.035);
-      c.save();
-      c.translate(dx, dy);
-      c.scale(1, 0.3);
-      var dg = c.createRadialGradient(0, 0, dr * 0.1, 0, 0, dr);
-      dg.addColorStop(0, 'rgba(255,255,255,0.92)');
-      dg.addColorStop(0.62, 'rgba(255,255,255,0.55)');
-      dg.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = dg;
-      c.beginPath(); c.arc(0, 0, dr, 0, TAU); c.fill();
-      c.restore();
-      c.save();
-      c.globalAlpha = 0.22;
-      c.fillStyle = '#9dc0e0';
+    /* 눈 언덕 물결 — 흰색을 여러 겹 겹쳐 부드러운 설원 느낌 */
+    for (var d = 0; d < 3; d++) {
+      var by = horizon + h * (0.17 + d * 0.17);
+      var amp = h * (0.016 + d * 0.007);
       c.beginPath();
-      c.ellipse(dx, dy + h * 0.012, dr * 0.55, h * 0.008, 0, 0, TAU);
+      c.moveTo(0, by);
+      for (var xx = 0; xx < w; xx += w / 6) {
+        c.quadraticCurveTo(xx + w / 12, by - amp * Math.sin((xx / w) * 5.4 + d * 1.7), xx + w / 6, by);
+      }
+      c.lineTo(w, h);
+      c.lineTo(0, h);
+      c.closePath();
+      c.fillStyle = d % 2 === 0 ? 'rgba(255,255,255,0.5)' : 'rgba(198,222,242,0.28)';
       c.fill();
-      c.restore();
     }
 
-    /* 소나무 숲 */
+    /* 앞쪽 눈더미 (화면 아래를 덮는 부드러운 둔덕) */
+    c.beginPath();
+    c.moveTo(0, h * 0.92);
+    c.bezierCurveTo(w * 0.24, h * 0.88, w * 0.62, h * 0.975, w, h * 0.91);
+    c.lineTo(w, h);
+    c.lineTo(0, h);
+    c.closePath();
+    c.fillStyle = 'rgba(255,255,255,0.94)';
+    c.fill();
+    var fgShadow = c.createLinearGradient(0, h * 0.86, 0, h * 0.94);
+    fgShadow.addColorStop(0, 'rgba(150,190,225,0)');
+    fgShadow.addColorStop(1, 'rgba(140,180,215,0.35)');
+    c.fillStyle = fgShadow;
+    c.fillRect(0, h * 0.86, w, h * 0.08);
+
+    /* 소나무 숲 — 두 줄로 살짝씩 다르게 */
     var trees = this.compact ? 5 : 9;
     for (var t = 0; t < trees; t++) {
-      var tx = (t + 0.5) / trees * w + (t % 2 ? w * 0.02 : -w * 0.015);
-      pine(c, tx, horizon + h * 0.062 + (t % 3) * h * 0.01, Math.min(w, h) * (0.085 + (t % 3) * 0.016));
+      var jit = (((t * 37) % 11) - 5) / 5;
+      var tx = (t + 0.5) / trees * w + jit * w * 0.02;
+      pine(c, tx, horizon + h * 0.06 + (t % 3) * h * 0.012, Math.min(w, h) * (0.075 + ((t * 7) % 5) * 0.009));
+    }
+    for (var t2 = 0; t2 < (this.compact ? 3 : 6); t2++) {
+      var tx2 = (t2 + 0.35) / 6 * w + w * 0.015;
+      pine(c, tx2, horizon + h * 0.035, Math.min(w, h) * (0.05 + (t2 % 3) * 0.007));
     }
 
     /* 페넌트 깃발 줄 — 넓은 화면에서만 */
     if (!this.compact && w >= 760) {
       var fy = horizon + h * 0.05;
       var sag = h * 0.055;
-      c.strokeStyle = 'rgba(240,250,255,0.5)';
-      c.lineWidth = Math.max(1, h * 0.002);
+      c.strokeStyle = 'rgba(245,252,255,0.65)';
+      c.lineWidth = Math.max(1.5, h * 0.0028);
       c.beginPath();
       c.moveTo(0, fy);
       c.quadraticCurveTo(w * 0.5, fy + sag * 2, w, fy);
@@ -304,11 +316,11 @@
         var fx = w * tt;
         var fyy = fy + tt * (1 - tt) * 4 * sag;
         c.fillStyle = flags[p % flags.length];
-        c.globalAlpha = 0.9;
+        c.globalAlpha = 0.92;
         c.beginPath();
-        c.moveTo(fx - w * 0.006, fyy);
-        c.lineTo(fx + w * 0.006, fyy);
-        c.lineTo(fx, fyy + h * 0.02);
+        c.moveTo(fx - w * 0.007, fyy);
+        c.lineTo(fx + w * 0.007, fyy);
+        c.lineTo(fx + (p % 2 ? w * 0.002 : -w * 0.002), fyy + h * 0.028);
         c.closePath();
         c.fill();
         c.globalAlpha = 1;
@@ -328,7 +340,7 @@
     /* 비네트 */
     var vg = c.createRadialGradient(w * 0.5, h * 0.55, Math.min(w, h) * 0.36, w * 0.5, h * 0.55, Math.max(w, h) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(3,10,22,0.38)');
+    vg.addColorStop(1, 'rgba(3,10,22,0.3)');
     c.fillStyle = vg;
     c.fillRect(0, 0, w, h);
 
