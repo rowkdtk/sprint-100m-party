@@ -738,8 +738,8 @@ body.racing .topbar { padding-top: 4px; padding-bottom: 4px; }
 }
 .winner-duck {
   position: relative;
-  width: clamp(74px, 15vh, 160px);
-  height: clamp(74px, 15vh, 160px);
+  width: clamp(84px, 18vh, 190px);
+  height: clamp(84px, 18vh, 190px);
   display: grid;
   place-items: center;
   animation: winnerFloat 2.2s ease-in-out infinite alternate;
@@ -750,27 +750,28 @@ body.racing .topbar { padding-top: 4px; padding-bottom: 4px; }
 }
 .winner-tube {
   position: absolute;
-  width: 92%;
-  height: 42%;
-  bottom: 6%;
+  width: 100%;
+  height: 34%;
+  bottom: 4%;
   border-radius: 50%;
   background: var(--c, #ffd166);
-  opacity: .92;
-  box-shadow: 0 0 40px var(--c, #ffd166), 0 0 0 1px rgba(255, 255, 255, .25) inset;
+  opacity: .95;
+  box-shadow: 0 0 44px var(--c, #ffd166), 0 0 0 1px rgba(255, 255, 255, .3) inset;
 }
 .winner-hat {
   position: absolute;
-  top: 6%;
-  left: 20%;
-  font-size: clamp(20px, 4.2vh, 42px);
+  top: 0;
+  left: 24%;
+  font-size: clamp(22px, 4.6vh, 46px);
   z-index: 2;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5));
 }
 .winner-emoji {
   position: relative;
-  font-size: clamp(38px, 7.6vh, 80px);
+  font-size: clamp(44px, 9vh, 96px);
   line-height: 1;
   z-index: 1;
+  transform: translateY(-10%);
 }
 .winner-name {
   font-size: clamp(24px, 4.6vh, 52px);
