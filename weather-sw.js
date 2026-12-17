@@ -7,7 +7,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'wx-shell-v2.10';
+var CACHE = 'wx-shell-v2.11';
 
 /* 데이터·타일·CDN — 이 서비스 워커가 절대 가로채지도, 캐시하지도 않는 호스트.
    (레이더·타일이 옛 이미지로 고정되거나 API 응답이 캐시되는 사고를 막기 위해 명시한다) */
@@ -41,8 +41,8 @@ function isWeatherUrl(url) {
 var SHELL = [
   './weather.html',
   './weather-manifest.json',
-  './css/weather.css?v=v2.10',
-  './js/weather.js?v=v2.10',
+  './css/weather.css?v=v2.11',
+  './js/weather.js?v=v2.11',
   './icons/wx-180.png',
   './icons/wx-192.png',
   './icons/wx-512.png'
