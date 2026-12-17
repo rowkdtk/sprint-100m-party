@@ -192,7 +192,7 @@
     if (n === 1) { out.push({ x: 0.5, y: 0.62 }); return out; }
     if (n === 2) { out.push({ x: 0.38, y: 0.62 }); out.push({ x: 0.62, y: 0.62 }); return out; }
 
-    var cols = Math.ceil(Math.sqrt(n * 1.45));   // 5→3, 8→4, 12→5, 16→5
+    var cols = Math.ceil(Math.sqrt(n * 1.1));   // 5→3, 8→3, 12→4, 16→5
     cols = Math.max(2, Math.min(5, cols));
     var rows = Math.ceil(n / cols);
     // 줄마다 인원을 고르게 나눕니다 (16명이면 4·4·4·4)

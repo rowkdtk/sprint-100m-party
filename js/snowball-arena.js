@@ -617,7 +617,7 @@
       var b = this.centerOf(data.toId);
       if (!b) return;
       this.burst(b.x, b.y, 16, { min: 40, max: 180, colors: ['#bdeaff', '#8ef0ff', '#ffffff'], r: 3 });
-      this.popup(b.x, b.y - b.s * 0.65, '🛡 막았다!', '#8ef0ff', 1.15);
+      this.popup(b.x, b.y - b.s * 0.65, '🛡 막았다!', '#8ef0ff', 0.95);
       return;
     }
     if (type === 'kill') {
@@ -627,7 +627,7 @@
       k.f.alive = false;
       k.f.hp = 0;
       this.burst(k.x, k.y, 32, { min: 80, max: 340, colors: ['#ffffff', '#dff1ff', '#bde0ff'], r: 6 });
-      this.popup(k.x, k.y - k.s * 0.7, '⛄ 탈락!', '#cfe4ff', 1.3);
+      this.popup(k.x, k.y - k.s * 0.7, '⛄ 탈락!', '#cfe4ff', 1.08);
       this.shake = Math.max(this.shake, 14);
       return;
     }
@@ -1022,7 +1022,7 @@
     var showLabel = s >= 20;
     var barW = Math.max(18, s * 1.05);
     var barH = Math.max(3, s * 0.095);
-    var barY = p.y - s * 0.82 - (showLabel ? Math.max(9, s * 0.24) : 0);
+    var barY = p.y - s * 0.76 - (showLabel ? Math.max(9, s * 0.24) : 0);
     var hpk = alive ? S.clamp(f.hp / (f.maxHp || S.MAX_HP), 0, 1) : 0;
 
     c.save();
