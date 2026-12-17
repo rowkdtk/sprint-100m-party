@@ -1717,7 +1717,7 @@
 
   function loadRadar() {
     var statusEl = q('radar-status');
-    return fetchJSON(RV_URL, NET_TIMEOUT).then(function (j) {
+    return fetchJSONRetry(RV_URL, NET_TIMEOUT, 2).then(function (j) {
       var host = j.host || 'https://tilecache.rainviewer.com';
       var frames = [];
       ((j.radar && j.radar.past) || []).forEach(function (f) { frames.push({ time: f.time, path: f.path, kind: 'past' }); });
@@ -1740,8 +1740,9 @@
         var nc = frames.length - past;
         statusEl.textContent = '과거 2시간 관측 ' + past + '장' + (nc ? ' + 예보 ' + nc + '장' : ' (예보 프레임 없음)') + ' · 10분 간격 · 줌 7';
       }
-    }).catch(function () {
-      if (statusEl) statusEl.textContent = '레이더를 불러오지 못했습니다.';
+    }).catch(function (e) {
+      if (window.__wx) window.__wx.dbg.push('radar: ' + (e && e.name ? e.name : '?') + ' / ' + (e && e.message ? e.message : String(e)));
+      if (statusEl) statusEl.textContent = '레이더를 불러오지 못했습니다 — ↻ 새로고침을 눌러 주세요.';
     });
   }
 
