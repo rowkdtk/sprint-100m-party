@@ -17,6 +17,22 @@
   var RV_URL = 'https://api.rainviewer.com/public/weather-maps.json';
   var REVERSE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 
+  /* 지도 타일 — 키가 필요 없는 공개 타일만 쓴다.
+     CARTO(basemaps.cartocdn.com)는 2026-09-25부터 키 없이는 'API KEY REQUIRED' 워터마크
+     타일을 돌려주므로 걷어냈다. 아래 Esri 타일은 브라우저에서 실제 PNG/JPEG 로딩을 확인했다. */
+  var TILES = {
+    dark: {
+      base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      ref:  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      attr: '지도 © Esri · HERE, Garmin, © OpenStreetMap contributors'
+    },
+    light: {
+      base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      ref:  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      attr: '지도 © Esri · HERE, Garmin, © OpenStreetMap contributors'
+    }
+  };
+
   var FAV_KEY = 'wx.favs.v1';
   var LAST_KEY = 'wx.lastLoc.v1';
   var AUTO_KEY = 'wx.autoGps.v1';
@@ -73,6 +89,15 @@
     95: ['뇌우', '⛈️', '⛈️'], 96: ['뇌우·우박', '⛈️', '⛈️'], 99: ['강한 뇌우·우박', '⛈️', '⛈️']
   };
   var THUNDER = [95, 96, 99];
+  /* 표 셀 전용 짧은 이름 — 좁은 칸에서 '대체로 맑음'이 잘리지 않게 */
+  function shortWx(name) {
+    return String(name || '—')
+      .replace('대체로 ', '대체')
+      .replace('부분 흐림', '부분흐림')
+      .replace('짙은 안개', '짙은안개')
+      .replace('약한 ', '약')
+      .replace('강한 ', '강');
+  }
   var DIR16 = ['북', '북북동', '북동', '동북동', '동', '동남동', '남동', '남남동',
                '남', '남남서', '남서', '서남서', '서', '서북서', '북서', '북북서'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -84,6 +109,7 @@
     name: PRESETS.jinju.name,
     lat: PRESETS.jinju.lat,
     lon: PRESETS.jinju.lon,
+    maps: null,          // 모델 원본(ecmwf/gfs/jma) — 시각이 바뀌면 여기서 시계열을 다시 만든다
     series: [],          // 72시간 병합 시계열
     current: null,       // current + daily
     air: null,           // 대기질 current(pm10, pm2_5, uv_index)
@@ -92,7 +118,9 @@
     kpAt: 0,             // Kp 받은 시각(메모리 30분 캐시)
     kpLoading: false,
     dayFilter: null,     // 'YYYY-MM-DD' or 'all'
+    cmpMetric: 'temp',   // temp | rain | wind | wx  (비교표 세그먼트)
     selIdx: 0,
+    selTime: null,       // 선택 시각(시계열을 다시 만들 때 같은 시각을 찾기 위해)
     tab: 'daily',
     radar: null,         // {host, frames[]}
     radarIdx: 0,
@@ -101,6 +129,8 @@
     marker: null,
     radarLayer: null,
     radarBase: null,
+    radarRef: null,
+    tileTheme: null,     // 지도에 지금 깔린 타일 테마
     favs: [],
     favEdit: false,
     failures: [],
@@ -548,6 +578,54 @@
     return out;
   }
 
+  /* 현재 시각 기준으로 시계열을 다시 만든다.
+     캐시를 보여주거나 탭을 오래 열어 둬도 '지나간 시각'이 첫 칸에 남지 않고,
+     표·타임라인의 첫 칸은 항상 지금 시 정각이 된다. */
+  function rebuildFromData() {
+    if (!state.maps) return false;
+    var keepTime = state.selTime || (state.series[state.selIdx] && state.series[state.selIdx].time) || null;
+    var keepDay = state.dayFilter;
+    var series = buildSeries(state.maps);
+    if (!series.length) return false;
+    state.series = series;
+    state.series.forEach(function (it) { it.verdict = judge(it, it.isNow); });
+
+    var idx = 0;
+    if (keepTime) {
+      for (var i = 0; i < series.length; i++) {
+        if (series[i].time === keepTime) { idx = i; break; }
+      }
+    }
+    var maxIdx = Math.max(0, Math.min(48, state.series.length) - 1);
+    state.selIdx = Math.max(0, Math.min(idx, maxIdx));
+    state.selTime = state.series[state.selIdx] ? state.series[state.selIdx].time : null;
+
+    if (keepDay !== 'all' && keepDay && !state.series.some(function (s) { return s.date === keepDay; })) {
+      state.dayFilter = null;
+    }
+    return true;
+  }
+
+  /* 시계가 한 시간 넘어가면 표·타임라인을 지금 기준으로 다시 그린다(30초마다 검사) */
+  var lastHourKey = null;
+  function hourTick() {
+    var now = kstNow();
+    var key = now.date + 'T' + pad2(now.hh);
+    if (lastHourKey === key) { updateStamp(); return; }
+    var firstRun = (lastHourKey === null);
+    lastHourKey = key;
+    if (firstRun) return;
+    if (!state.maps) { updateStamp(); return; }
+    if (rebuildFromData()) {
+      renderNow();
+      renderConsensus();
+      renderDayFilter();
+      renderTable();
+      if (state.tab === 'drone') renderDrone();
+    }
+    updateStamp();
+  }
+
   /* ---------------- 비행 판정 ---------------- */
 
   function judge(item, isNow) {
@@ -802,10 +880,10 @@
         setWindStat('cur-gust', m.gustMax);
         setText('cur-dir', dirText(m.wdir));
         setText('cur-hum', m.rh != null ? Math.round(m.rh) + '%' : '—');
-        setText('cur-precip', m.precip != null ? num(m.precip, 1) + 'mm' : '—');
+        setText('cur-precip', m.precip != null ? num(m.precip, 1) + ' mm' : '—');
         setText('cur-cloud', m.cloud != null ? Math.round(m.cloud) + '%' : '—');
         setText('cur-time', dateShort(today) + ' ' + pad2(now.hh) + ':' + pad2(now.mm) + ' KST · 모델 시간값');
-        setText('cur-place', state.name);
+        setText('cur-rise', '일출 ' + sunrise + ' · 일몰 ' + sunset);
         renderAir();
         return;
       }
@@ -821,14 +899,14 @@
     setText('cur-icon', isDay ? w[1] : w[2]);
     setText('cur-feels', cur.apparent_temperature != null ? num(cur.apparent_temperature, 1) + '℃' : '—');
     setText('cur-hum', cur.relative_humidity_2m != null ? Math.round(cur.relative_humidity_2m) + '%' : '—');
-    setText('cur-precip', num(cur.precipitation, 2) + 'mm');
+    setText('cur-precip', cur.precipitation == null ? '—' : num(cur.precipitation, 1) + ' mm');
     setWindStat('cur-wind', cur.wind_speed_10m);
     setWindStat('cur-gust', cur.wind_gusts_10m);
     setText('cur-dir', dirText(cur.wind_direction_10m));
     setText('cur-cloud', cur.cloud_cover != null ? Math.round(cur.cloud_cover) + '%' : '—');
-    setText('cur-place', state.name);
 
     var riseTxt = isDay ? ('일몰 ' + sunset) : ('일출 ' + sunrise);
+    setText('cur-rise', riseTxt);
     setText('cur-time', dateShort(today) + ' ' + (cur.time || '').slice(11, 16) + ' KST · ECMWF · ' + riseTxt);
     renderAir();
   }
@@ -944,11 +1022,48 @@
 
   /* ---------------- 렌더: 3모델 비교 표 ---------------- */
 
+  /* 세그먼트 하나를 고르면 그 항목의 세 모델 줄이 바로 붙어서 비교된다
+     (ECMWF 5줄 → GFS 5줄 → JMA 5줄로 15줄 점프하던 구조를 없앴다). */
+  var CMP_METRICS = [
+    { key: 'temp', label: '🌡️ 기온',
+      note: '기온 — 같은 시각을 세 모델이 몇 도로 보는지 위아래로 붙여 비교합니다(1시간 간격).' },
+    { key: 'rain', label: '🌧️ 강수',
+      note: '강수 — 위 숫자가 시간당 강수량(mm), 아래가 강수확률(%). JMA는 강수확률을 주지 않아 —로 표시합니다.' },
+    { key: 'wind', label: '💨 바람',
+      note: '바람 — 위 숫자가 10m 지속풍, 아래 작은 글씨가 돌풍입니다. 돌풍 8 m/s부터 기체가 밀립니다.' },
+    { key: 'wx', label: '☁️ 날씨',
+      note: '날씨 — 각 모델이 본 하늘 상태(WMO 코드). 비·뇌우 코드가 갈리면 위 합의 배너에 이견으로 나옵니다.' }
+  ];
+
+  function renderCmpMetrics() {
+    var el = q('cmp-metrics');
+    if (!el) return;
+    el.innerHTML = CMP_METRICS.map(function (m) {
+      return '<button type="button" data-metric="' + m.key + '"' +
+        (state.cmpMetric === m.key ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"') + '>' +
+        m.label + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () {
+        state.cmpMetric = b.getAttribute('data-metric') || 'temp';
+        renderCmpMetrics();
+        renderTable();
+      });
+    });
+    var met = null;
+    CMP_METRICS.forEach(function (m) { if (m.key === state.cmpMetric) met = m; });
+    var note = q('cmp-note');
+    if (note) note.innerHTML = (met ? met.note + ' ' : '') +
+      '일부 모델이 주지 않는 항목은 <b>—</b>로 표시합니다 (JMA: 돌풍·고도풍·강수확률, ECMWF: 시정).';
+  }
+
   function renderDayFilter() {
     var el = q('cmp-days');
     if (!el) return;
     var dates = [];
     state.series.forEach(function (s) { if (dates.indexOf(s.date) < 0) dates.push(s.date); });
+    if (!dates.length) return;
+    dates = dates.slice(0, 3);   // 오늘·내일·모레 세 칸 + 전체 72h (한 줄에 들어가게)
 
     if (!state.dayFilter) {
       var todayCount = state.series.filter(function (s) { return s.date === dates[0]; }).length;
@@ -961,13 +1076,12 @@
     var names = ['오늘', '내일', '모레'];
     var html = '';
     dates.forEach(function (d, i) {
-      var nm = names[i];
-      var label = nm ? (nm + ' <em>' + dateMini(d) + '</em>') : dateMini(d);
+      var nm = names[i] || dateMini(d);
       html += '<button type="button" data-day="' + d + '"' +
-        (state.dayFilter === d ? ' class="is-active"' : '') + '>' + label + '</button>';
+        (state.dayFilter === d ? ' class="is-active"' : '') + '>' + nm + '<em>' + dateMini(d) + '</em></button>';
     });
     html += '<button type="button" data-day="all"' +
-      (state.dayFilter === 'all' ? ' class="is-active"' : '') + '>전체 72h</button>';
+      (state.dayFilter === 'all' ? ' class="is-active"' : '') + '>전체<em>72h</em></button>';
     el.innerHTML = html;
 
     Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) {
@@ -979,11 +1093,50 @@
     });
   }
 
+  function cmpCell(metric, h) {
+    if (!h) return null;
+    if (metric === 'temp') {
+      if (h.temperature_2m == null) return null;
+      return {
+        title: num(h.temperature_2m, 1) + ' °C',
+        html: '<span class="v">' + num(h.temperature_2m, 1) + '</span><span class="u">°C</span>'
+      };
+    }
+    if (metric === 'rain') {
+      if (h.precipitation == null && h.precipitation_probability == null) return null;
+      var mm = (h.precipitation == null) ? '—' : num(h.precipitation, 1);
+      var pp = (h.precipitation_probability == null || isNaN(h.precipitation_probability))
+        ? '—' : Math.round(h.precipitation_probability) + '%';
+      var cls = (h.precipitation != null && h.precipitation > 0) ? 'wx-rain' : 'wx-dimv';
+      return {
+        title: mm + ' mm · ' + pp,
+        html: '<span class="v ' + cls + '">' + mm + '</span><span class="u">' + pp + '</span>'
+      };
+    }
+    if (metric === 'wind') {
+      if (h.wind_speed_10m == null && h.wind_gusts_10m == null) return null;
+      return {
+        title: windText(h.wind_speed_10m) + ' · 돌풍 ' + windText(h.wind_gusts_10m),
+        html: '<span class="v ' + windLv(h.wind_speed_10m) + '">' + windNum(h.wind_speed_10m) + '</span>' +
+          '<span class="u">돌풍 ' + (h.wind_gusts_10m == null ? '—' : windNum(h.wind_gusts_10m)) + '</span>'
+      };
+    }
+    if (h.weather_code == null) return null;
+    var w = WMO[h.weather_code] || ['—', '❔', '❔'];
+    return {
+      title: w[0] + ' (' + h.weather_code + ')',
+      html: '<span class="v wx-wxcode">' + w[1] + '</span>' +
+        '<span class="u wx-wxtext">' + esc(shortWx(w[0])) + '</span>'
+    };
+  }
+
   function renderTable() {
     var table = q('cmp-table');
     if (!table) return;
     var thead = table.querySelector('thead');
     var tbody = table.querySelector('tbody');
+
+    renderCmpMetrics();
 
     var rows = state.series.filter(function (s) {
       return state.dayFilter === 'all' || s.date === state.dayFilter;
@@ -996,7 +1149,6 @@
 
     var now = kstNow();
     var nowKey = now.date + 'T' + pad2(now.hh) + ':00';
-    var WU = windUnitWord();
 
     /* --- 헤더 --- */
     var dayGroups = [];
@@ -1005,7 +1157,7 @@
       if (!g || g.date !== r.date) dayGroups.push({ date: r.date, count: 1 });
       else g.count++;
     });
-    var head = '<tr class="dayrow"><th class="sticky" scope="col">모델 · 항목</th>';
+    var head = '<tr class="dayrow"><th class="sticky" scope="col">모델</th>';
     dayGroups.forEach(function (g) {
       head += '<th class="day-start" colspan="' + g.count + '">' + dateShort(g.date) + '</th>';
     });
@@ -1019,82 +1171,32 @@
     head += '</tr>';
     thead.innerHTML = head;
 
-    /* --- 본문 --- */
+    /* --- 본문: 고른 항목 × 모델 3줄 --- */
     var body = '';
-    var metrics = [
-      {
-        key: 'temp', label: '기온', unit: '°C', cell: function (h) {
-          if (h.temperature_2m == null) return null;
-          return { title: num(h.temperature_2m, 1) + '°C', html: '<span class="v">' + num(h.temperature_2m, 1) + '</span><span class="u">°C</span>' };
-        }
-      },
-      {
-        key: 'code', label: '날씨', unit: '', cell: function (h) {
-          if (h.weather_code == null) return null;
-          var w = WMO[h.weather_code] || ['—', '❔', '❔'];
-          return { title: w[0] + ' (' + h.weather_code + ')', html: '<span class="v wx-wxcode">' + w[1] + '</span><span class="u">' + esc(w[0]) + '</span>' };
-        }
-      },
-      {
-        key: 'precip', label: '강수', unit: 'mm · %', cell: function (h) {
-          if (h.precipitation == null && h.precipitation_probability == null) return null;
-          var mm = h.precipitation == null ? '—' : num(h.precipitation, 1);
-          var pp = h.precipitation_probability == null ? '—' : Math.round(h.precipitation_probability) + '%';
-          var cls = (h.precipitation != null && h.precipitation > 0) ? 'wx-rain' : 'wx-dimv';
-          return { title: mm + 'mm · ' + pp, html: '<span class="v ' + cls + '">' + mm + '</span><span class="u">' + pp + '</span>' };
-        }
-      },
-      {
-        key: 'wind', label: '풍속', unit: WU, cell: function (h) {
-          if (h.wind_speed_10m == null) return null;
-          return {
-            html: '<span class="v ' + windLv(h.wind_speed_10m) + '">' + windNum(h.wind_speed_10m) +
-              '</span><span class="u">' + windSub(h.wind_speed_10m) + '</span>',
-            title: windText(h.wind_speed_10m)
-          };
-        }
-      },
-      {
-        key: 'gust', label: '돌풍', unit: WU, cell: function (h) {
-          if (h.wind_gusts_10m == null) return null;
-          return {
-            html: '<span class="v ' + windLv(h.wind_gusts_10m) + '">' + windNum(h.wind_gusts_10m) +
-              '</span><span class="u">' + windSub(h.wind_gusts_10m) + '</span>',
-            title: windText(h.wind_gusts_10m)
-          };
-        }
-      }
-    ];
-
     MODELS.forEach(function (model) {
-      metrics.forEach(function (met, ri) {
-        var trCls = ['m-' + model.key];
-        if (ri === 0) trCls.push('group-start');
-        body += '<tr class="' + trCls.join(' ') + '"><th class="rowhead" scope="row">' +
-          '<span class="dot"></span>' + model.label + ' · ' + met.label +
-          (met.unit ? '<span class="u">' + met.unit + '</span>' : '') + '</th>';
-        rows.forEach(function (r, i) {
-          var h = r[model.key];
-          var extra = [];
-          if (i > 0 && rows[i - 1].date !== r.date) extra.push('day-start');
-          if (r.time === nowKey) extra.push('now-cell');
-          var res = h ? met.cell(h) : null;
-          if (!res) {
-            extra.push('empty');
-            body += '<td class="' + extra.join(' ') + '">—</td>';
-          } else {
-            body += '<td class="' + extra.join(' ') + '" title="' + esc(res.title || '') + '">' + res.html + '</td>';
-          }
-        });
-        body += '</tr>';
+      body += '<tr class="m-' + model.key + ' group-start"><th class="rowhead" scope="row">' +
+        '<span class="dot"></span>' + model.label + '<span class="u">' + model.sub + '</span></th>';
+      rows.forEach(function (r, i) {
+        var extra = [];
+        if (i > 0 && rows[i - 1].date !== r.date) extra.push('day-start');
+        if (r.time === nowKey) extra.push('now-cell');
+        var res = cmpCell(state.cmpMetric, r[model.key]);
+        if (!res) {
+          extra.push('empty');
+          body += '<td class="' + extra.join(' ') + '">—</td>';
+        } else {
+          body += '<td class="' + extra.join(' ') + '" title="' + esc(res.title || '') + '">' + res.html + '</td>';
+        }
       });
+      body += '</tr>';
     });
 
     tbody.innerHTML = body;
 
     var cnt = rows.length;
+    var wu = (state.cmpMetric === 'wind') ? (' · 단위 ' + windUnitWord()) : '';
     setText('cmp-status', dateShort(rows[0].date) + (rows[0].date === rows[cnt - 1].date ? '' : ' ~ ' + dateMini(rows[cnt - 1].date)) +
-      ' · ' + cnt + '시간 · 1시간 간격');
+      ' · ' + cnt + '시간' + wu);
   }
 
   /* ---------------- 렌더: 드론 탭 ---------------- */
@@ -1360,6 +1462,7 @@
   function syncSelection() {
     var item = selectedItem();
     if (!item) return;
+    state.selTime = item.time;
     renderVerdict(item);
     renderCards(item);
 
@@ -1423,18 +1526,19 @@
     renderTable();
     renderDrone();
     renderFavs();
+    updateStamp();
   }
 
   function applyPayload(p, preserve) {
     var maps = {};
     ['ecmwf', 'gfs', 'jma'].forEach(function (k) { if (p.models && p.models[k]) maps[k] = p.models[k]; });
-
-    var keepIdx = preserve ? state.selIdx : 0;
-    var keepDay = preserve ? state.dayFilter : null;
+    if (!Object.keys(maps).length) return;
 
     state.current = p.current || state.current || null;
     state.air = p.air || state.air || null;
+    if (!preserve) { state.selIdx = 0; state.selTime = null; state.dayFilter = null; }
 
+    state.maps = maps;
     var series = buildSeries(maps);
     if (!series.length && state.series.length) {
       // 파싱 실패로 표가 비면 직전 시계열을 그대로 둔다.
@@ -1443,11 +1547,24 @@
     state.series = series;
     state.series.forEach(function (it) { it.verdict = judge(it, it.isNow); });
 
+    // 선택은 인덱스가 아니라 '시각'으로 따라가서, 시계열을 새로 깎아도 같은 시간을 가리킨다.
+    var keepTime = preserve ? state.selTime : null;
+    var idx = 0;
+    if (keepTime) {
+      for (var i = 0; i < state.series.length; i++) {
+        if (state.series[i].time === keepTime) { idx = i; break; }
+      }
+    }
     var maxIdx = Math.max(0, Math.min(48, state.series.length) - 1);
-    state.selIdx = Math.max(0, Math.min(keepIdx, maxIdx));
-    var keepDayAlive = keepDay === 'all' || (keepDay && state.series.some(function (s) { return s.date === keepDay; }));
-    state.dayFilter = keepDayAlive ? keepDay : null;
+    state.selIdx = Math.max(0, Math.min(idx, maxIdx));
+    state.selTime = state.series[state.selIdx] ? state.series[state.selIdx].time : null;
 
+    var keepDay = state.dayFilter;
+    if (keepDay !== 'all' && keepDay && !state.series.some(function (s) { return s.date === keepDay; })) {
+      state.dayFilter = null;
+    }
+
+    // 갱신이 끝나면 팝업·표·타임라인·현재 카드까지 한 번에 다시 그린다.
     renderAll();
   }
 
@@ -1574,10 +1691,28 @@
 
   /* ---------------- 레이더 ---------------- */
 
-  function tileUrl(theme) {
-    return theme === 'light'
-      ? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+  var RADAR_ZOOM = 7;        // 무료 RainViewer 타일이 지원하는 최대 줌
+  var RADAR_ZOOM_WIDE = 6;   // 광역
+
+  function tileTheme(theme) { return theme === 'light' ? 'light' : 'dark'; }
+
+  /* 테마별 기본 지도(Esri, 키 불필요) — 베이스 + 라벨/경계 레이어 */
+  function buildBaseLayers(theme) {
+    if (!state.map || !window.L) return;
+    var t = TILES[tileTheme(theme)];
+    if (state.radarBase) { state.map.removeLayer(state.radarBase); state.radarBase = null; }
+    if (state.radarRef) { state.map.removeLayer(state.radarRef); state.radarRef = null; }
+    state.radarBase = window.L.tileLayer(t.base, {
+      attribution: t.attr,
+      maxZoom: 18,
+      pane: 'wxBase'
+    }).addTo(state.map);
+    state.radarRef = window.L.tileLayer(t.ref, {
+      maxZoom: 18,
+      pane: 'wxRef',
+      opacity: 0.9
+    }).addTo(state.map);
+    state.tileTheme = tileTheme(theme);
   }
 
   function loadRadar() {
@@ -1603,7 +1738,7 @@
       if (statusEl) {
         var past = frames.filter(function (f) { return f.kind === 'past'; }).length;
         var nc = frames.length - past;
-        statusEl.textContent = '과거 ' + past + '장' + (nc ? ' + 예보 ' + nc + '장' : ' (예보 프레임 없음)') + ' · 10분 간격';
+        statusEl.textContent = '과거 2시간 관측 ' + past + '장' + (nc ? ' + 예보 ' + nc + '장' : ' (예보 프레임 없음)') + ' · 10분 간격 · 줌 7';
       }
     }).catch(function () {
       if (statusEl) statusEl.textContent = '레이더를 불러오지 못했습니다.';
@@ -1619,13 +1754,16 @@
       attributionControl: true,
       scrollWheelZoom: false,
       worldCopyJump: true
-    }).setView([state.lat, state.lon], 8);
+    }).setView([state.lat, state.lon], RADAR_ZOOM);
 
-    state.radarBase = window.L.tileLayer(tileUrl(state.theme), {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
-      maxZoom: 19
-    }).addTo(state.map);
+    state.map.createPane('wxBase');
+    state.map.getPane('wxBase').style.zIndex = 200;
+    state.map.createPane('wxRadar');
+    state.map.getPane('wxRadar').style.zIndex = 400;
+    state.map.createPane('wxRef');
+    state.map.getPane('wxRef').style.zIndex = 450;
+
+    buildBaseLayers(state.theme);
 
     state.marker = window.L.circleMarker([state.lat, state.lon], {
       radius: 7, color: '#7dd3fc', weight: 2, fillColor: '#38bdf8', fillOpacity: 0.9
@@ -1645,7 +1783,13 @@
 
     if (!state.radarLayer) {
       state.radarLayer = window.L.tileLayer(url, {
-        opacity: 0.72, zIndex: 5, tileSize: 256, attribution: 'RainViewer'
+        opacity: 0.72, tileSize: 256, attribution: 'RainViewer',
+        pane: 'wxRadar',
+        // 무료 API는 줌 8부터 'Zoom Level Not Supported' 이미지를 준다 → 7까지만 실제 타일을 받고,
+        // 그보다 확대하면 7 타일을 확대해 보여준다(에러 워터마크 없음).
+        maxNativeZoom: 7,
+        maxZoom: 10,
+        minZoom: 3
       }).addTo(state.map);
     } else {
       state.radarLayer.setUrl(url);
@@ -1694,7 +1838,7 @@
 
     var btn = q('btn-theme');
     if (btn) {
-      btn.textContent = state.theme === 'light' ? '🌙' : '☀️';
+      btn.textContent = state.theme === 'light' ? '🌙 다크로' : '☀️ 야외 라이트로';
       btn.setAttribute('aria-pressed', state.theme === 'light' ? 'true' : 'false');
       btn.setAttribute('aria-label', state.theme === 'light' ? '다크 모드로 전환' : '야외 고대비 라이트 모드로 전환');
       btn.title = state.theme === 'light' ? '다크 모드로' : '야외 고대비 라이트로';
@@ -1703,7 +1847,7 @@
     if (meta) meta.setAttribute('content', state.theme === 'light' ? '#eef3fa' : '#0b1220');
     var ms = q('meta-scheme');
     if (ms) ms.setAttribute('content', state.theme === 'light' ? 'light' : 'dark');
-    if (state.radarBase) state.radarBase.setUrl(tileUrl(state.theme));
+    if (state.map && state.tileTheme !== tileTheme(state.theme)) buildBaseLayers(state.theme);
   }
 
   function toggleTheme() {
@@ -1800,6 +1944,8 @@
     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
     var cb = q('auto-gps');
     if (cb) cb.checked = !!on;
+    var lbl = q('auto-gps-label');
+    if (lbl) lbl.textContent = on ? '켜짐' : '꺼짐';
   }
 
   function currentFavIndex() {
@@ -1881,10 +2027,10 @@
       if (!opts.silent) alert('이 브라우저에서는 위치를 가져올 수 없어요.');
       return;
     }
-    if (btn) btn.textContent = '📍 찾는 중…';
+    if (btn) { btn.textContent = '⏳'; btn.classList.add('is-busy'); }
 
     navigator.geolocation.getCurrentPosition(function (pos) {
-      if (btn) btn.textContent = '📍 현재 위치';
+      if (btn) { btn.textContent = '📍'; btn.classList.remove('is-busy'); }
       var lat = Math.round(pos.coords.latitude * 10000) / 10000;
       var lon = Math.round(pos.coords.longitude * 10000) / 10000;
       setLocation(lat, lon, '내 위치 (' + lat.toFixed(2) + ', ' + lon.toFixed(2) + ')', null);
@@ -1901,7 +2047,7 @@
         if (state.marker) state.marker.bindTooltip(nm, { direction: 'top', offset: [0, -6] });
       });
     }, function () {
-      if (btn) btn.textContent = '📍 현재 위치';
+      if (btn) { btn.textContent = '📍'; btn.classList.remove('is-busy'); }
       if (opts.silent) {
         var last = readLast();
         if (last) setLocation(last.lat, last.lon, last.name, last.id || null);
@@ -1947,7 +2093,7 @@
     setText('cur-place', name);
 
     if (state.map && state.marker) {
-      state.map.setView([lat, lon], 8);
+      state.map.setView([lat, lon], RADAR_ZOOM);
       state.marker.setLatLng([lat, lon]).bindTooltip(name, { direction: 'top', offset: [0, -6] });
     }
     saveLast();
@@ -1986,11 +2132,40 @@
           box.hidden = true;
           setLocation(Number(b.getAttribute('data-lat')), Number(b.getAttribute('data-lon')),
             b.getAttribute('data-name'), null);
+          if (input) input.value = '';
+          closeModal('loc');
         });
       });
     }).catch(function () {
       box.innerHTML = '<li><button type="button" disabled>검색에 실패했어요</button></li>';
     });
+  }
+
+  /* ---------------- 모달 (지역 선택 · 설정) ---------------- */
+
+  var lastFocus = null;
+
+  function openModal(name) {
+    var el = q(name + '-modal');
+    if (!el) return;
+    lastFocus = document.activeElement;
+    el.hidden = false;
+    document.body.classList.add('is-modal');
+    var focusEl = el.querySelector('input, button');
+    var closeBtn = el.querySelector('.wx-modal-head .wx-ibtn');
+    setTimeout(function () { (closeBtn || focusEl || el).focus && (closeBtn || focusEl).focus(); }, 40);
+  }
+
+  function closeModal(name) {
+    var el = q(name + '-modal');
+    if (!el || el.hidden) return;
+    el.hidden = true;
+    if (!q('loc-modal') || q('loc-modal').hidden) {
+      if (!q('set-modal') || q('set-modal').hidden) document.body.classList.remove('is-modal');
+    }
+    var box = q('search-results');
+    if (box) box.hidden = true;
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) { /* noop */ } }
   }
 
   /* ---------------- 이벤트 연결 ---------------- */
@@ -1999,6 +2174,31 @@
     Array.prototype.forEach.call(document.querySelectorAll('.wx-tab'), function (b) {
       b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
     });
+
+    /* ---- 모달(지역 선택 · 설정) ---- */
+    var locBtn = q('btn-loc');
+    if (locBtn) locBtn.addEventListener('click', function () { openModal('loc'); });
+    var setBtn = q('btn-settings');
+    if (setBtn) setBtn.addEventListener('click', function () { openModal('set'); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+      b.addEventListener('click', function () { closeModal(b.getAttribute('data-close')); });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeModal('loc'); closeModal('set'); }
+    });
+
+    var presetRow = q('preset-row');
+    if (presetRow) {
+      presetRow.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || t.tagName !== 'BUTTON') return;
+        var id = t.getAttribute('data-preset');
+        var p = PRESETS[id];
+        if (!p) return;
+        setLocation(p.lat, p.lon, p.name, id);
+        closeModal('loc');
+      });
+    }
 
     var themeBtn = q('btn-theme');
     if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
@@ -2053,7 +2253,7 @@
         var del = t.getAttribute('data-del');
         var go = t.getAttribute('data-go');
         if (del != null) removeFav(Number(del));
-        else if (go != null) goFav(Number(go));
+        else if (go != null) { goFav(Number(go)); closeModal('loc'); }
       });
     }
 
@@ -2102,17 +2302,17 @@
     }
     var wide = q('radar-wide');
     if (wide) wide.addEventListener('click', function () {
-      if (state.map) state.map.setView([state.lat, state.lon], 7);
+      if (state.map) state.map.setView([state.lat, state.lon], RADAR_ZOOM_WIDE);
     });
     var home = q('radar-home');
     if (home) home.addEventListener('click', function () {
-      if (state.map) state.map.setView([state.lat, state.lon], 8);
+      if (state.map) state.map.setView([state.lat, state.lon], RADAR_ZOOM);
     });
   }
 
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
-  window.__wx = { errors: [], dbg: [], state: state, version: 'v2.4' };
+  window.__wx = { errors: [], dbg: [], state: state, version: 'v2.6' };
   window.addEventListener('error', function (e) {
     window.__wx.errors.push((e.message || 'resource error') + ' @ ' + (e.filename || ''));
   }, true);
@@ -2137,8 +2337,7 @@
     try { p = new URLSearchParams(location.search); } catch (e) { p = null; }
     state.wantTab = p ? p.get('tab') : null;
     var auto = readAuto();
-    var cb = q('auto-gps');
-    if (cb) cb.checked = auto;
+    writeAuto(auto);
 
     if (state.wantTab === 'drone') setTab('drone');
 
@@ -2152,6 +2351,16 @@
 
     // '몇 분 전 갱신' 표시를 1분마다 갱신
     setInterval(updateStamp, 60000);
+    // 정각이 넘어가면 표·타임라인을 지금 시각 기준으로 다시 깎는다(과거 시간이 첫 칸에 남지 않게)
+    hourTick();
+    setInterval(hourTick, 30000);
+
+    // 앱을 백그라운드에 두었다 다시 열면, 15분 넘은 데이터는 조용히 새로 받는다
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      hourTick();
+      if (state.dataAt && (Date.now() - state.dataAt) > 15 * 60 * 1000) loadAll(false);
+    });
   }
 
   if (document.readyState === 'loading') {

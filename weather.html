@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/wx-192.png">
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/weather.css?v=v2.5">
+  <link rel="stylesheet" href="css/weather.css?v=v2.6">
   <script>
     /* 테마 선(先)적용 — 라이트 모드에서 첫 페인트가 깜빡이지 않게 */
     try {
@@ -29,73 +29,31 @@
 <body class="wx-page">
   <div class="wx-shell">
 
+    <!-- ======================= 헤더 (1~2줄 슬림) ======================= -->
     <header class="wx-header">
-      <div class="wx-brand">
-        <span class="wx-brand-icon" aria-hidden="true">🌦️</span>
-        <div class="wx-brand-text">
-          <h1>진주 날씨 <span class="amp">&amp;</span> 드론 비행</h1>
-          <p>ECMWF·GFS·JMA 3모델 비교 · DJI Air 3 비행 판정</p>
-        </div>
-        <button id="btn-theme" class="wx-btn ghost icon" type="button" aria-label="테마 전환"
-                title="다크 ↔ 야외 고대비 라이트" aria-pressed="false">☀️</button>
+      <div class="wx-top">
+        <button id="btn-loc" class="wx-placebtn" type="button" aria-haspopup="dialog" aria-controls="loc-modal"
+                title="지역 선택 · 즐겨찾기 · 도시 검색">
+          <span class="wx-place" id="loc-name">진주(초전·하대동)</span>
+          <span class="wx-caret" aria-hidden="true">▾</span>
+        </button>
+        <button id="btn-gps" class="wx-ibtn" type="button" aria-label="현재 위치로 조회" title="현재 위치로 조회">📍</button>
+        <button id="btn-settings" class="wx-ibtn" type="button" aria-haspopup="dialog" aria-controls="set-modal"
+                aria-label="설정 (테마·바람 단위·자동 위치)" title="설정">⚙️</button>
+        <button id="btn-refresh" class="wx-ibtn" type="button" aria-label="새로고침" title="새로고침">↻</button>
       </div>
-
-      <div class="wx-controls">
-        <div class="wx-loc-row">
-          <label class="sr-only" for="loc-select">지역 선택</label>
-          <select id="loc-select" class="wx-select" title="지역 선택">
-            <option value="jinju">진주(초전·하대동)</option>
-            <option value="sacheon">사천/삼천포</option>
-            <option value="namhae">남해</option>
-            <option value="sancheon">산청</option>
-            <option value="seoul">서울</option>
-            <option value="__custom" hidden>검색한 지역</option>
-          </select>
-          <button id="btn-gps" class="wx-btn" type="button">📍 현재 위치</button>
-        </div>
-
-        <div class="wx-search">
-          <label class="sr-only" for="loc-search">도시 검색</label>
-          <input id="loc-search" class="wx-input" type="search" autocomplete="off"
-                 placeholder="도시 검색 (예: 부산, 삼천포)" enterkeyhint="search">
-          <button id="btn-search" class="wx-btn" type="button">🔍 검색</button>
-          <ul id="search-results" class="wx-suggest" hidden></ul>
-        </div>
-
-        <div class="wx-links">
-          <a class="wx-link" href="https://www.weather.go.kr/w/weather/forecast/short-term.do" target="_blank" rel="noopener noreferrer">🇰🇷 기상청 초단기예보</a>
-          <a class="wx-link" href="https://drone.onestop.go.kr/" target="_blank" rel="noopener noreferrer">🗺️ 드론원스톱 공역</a>
-        </div>
-
-        <div class="wx-unit-row">
-          <span class="wx-unit-label">바람 단위</span>
-          <div class="seg unit" id="unit-switch" role="group" aria-label="바람 단위 선택">
-            <button type="button" data-unit="both" class="is-active" aria-pressed="true">m/s · kt 동시</button>
-            <button type="button" data-unit="ms" aria-pressed="false">m/s</button>
-            <button type="button" data-unit="kt" aria-pressed="false">kt</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="wx-fav">
-        <div class="wx-fav-head">
-          <span class="wx-fav-title">⭐ 즐겨찾기</span>
-          <button id="fav-add" class="wx-btn tiny accent" type="button" hidden>⭐ 이 지역 추가</button>
-          <button id="fav-edit" class="wx-btn tiny ghost" type="button" aria-pressed="false">편집</button>
-        </div>
-        <div class="fav-chips" id="fav-chips"></div>
-      </div>
-
-      <div class="wx-statusbar">
-        <span class="wx-place" id="loc-name">진주(초전·하대동)</span>
+      <div class="wx-statusline">
         <span class="wx-updated" id="updated" aria-live="polite">불러오는 중…</span>
-        <label class="wx-switch" title="앱을 열 때 현재 위치로 자동 조회">
-          <input type="checkbox" id="auto-gps">
-          <span class="wx-switch-track" aria-hidden="true"></span>
-          <span class="wx-switch-label">앱 열 때 현재 위치</span>
-        </label>
-        <button id="btn-refresh" class="wx-btn ghost" type="button">↻ 새로고침</button>
       </div>
+      <!-- 예전 지역 드롭다운(코드 호환용 · 모달의 '빠른 지역' 버튼이 실제 UI) -->
+      <select id="loc-select" class="wx-select" hidden>
+        <option value="jinju">진주(초전·하대동)</option>
+        <option value="sacheon">사천/삼천포</option>
+        <option value="namhae">남해</option>
+        <option value="sancheon">산청</option>
+        <option value="seoul">서울</option>
+        <option value="__custom" hidden>검색한 지역</option>
+      </select>
     </header>
 
     <nav class="wx-tabs" role="tablist" aria-label="화면 선택">
@@ -127,8 +85,8 @@
         <h2 class="sr-only" id="now-title">현재 날씨 요약</h2>
         <div class="now-main">
           <div class="now-head">
-            <span class="now-place" id="cur-place">진주(초전·하대동)</span>
-            <span class="now-model">ECMWF 기준</span>
+            <span class="now-model">ECMWF 기준 · 현재</span>
+            <span class="now-rise" id="cur-rise">—</span>
           </div>
           <div class="now-temp-row">
             <span class="now-icon" id="cur-icon" aria-hidden="true">🌙</span>
@@ -157,7 +115,7 @@
         <header class="card-head">
           <div>
             <h2 id="cmp-title">3대 기상 모델 1시간 비교</h2>
-            <p class="card-sub">같은 시각, 세 모델이 다르게 보는 값 — 바람 단위는 위 <b>바람 단위</b> 스위치를 따릅니다</p>
+            <p class="card-sub">항목을 고르면 <b>같은 시각의 세 모델</b>이 바로 위아래로 붙어 비교됩니다</p>
           </div>
           <div class="cmp-legend" aria-label="모델 색상">
             <span class="chip ecmwf">ECMWF <em>유럽 9km</em></span>
@@ -167,7 +125,8 @@
         </header>
 
         <div class="cmp-toolbar">
-          <div class="seg" id="cmp-days" role="group" aria-label="날짜 선택"></div>
+          <div class="seg cmp-metrics" id="cmp-metrics" role="group" aria-label="비교 항목 선택"></div>
+          <div class="seg cmp-days" id="cmp-days" role="group" aria-label="날짜 선택"></div>
           <span class="cmp-hint" id="cmp-status">모델 데이터를 불러오는 중…</span>
         </div>
 
@@ -177,9 +136,8 @@
             <tbody></tbody>
           </table>
         </div>
-        <p class="cmp-note">
-          표는 좌우로 스크롤돼요. 값이 작을수록 비행·외출에 유리해요.
-          일부 모델이 주지 않는 항목은 <b>—</b>로 표시합니다 (JMA: 돌풍·고도풍·강수확률, ECMWF: 시정).
+        <p class="cmp-note" id="cmp-note">
+          표는 좌우로 스크롤돼요. 일부 모델이 주지 않는 항목은 <b>—</b>로 표시합니다 (JMA: 돌풍·고도풍·강수확률, ECMWF: 시정).
         </p>
       </section>
 
@@ -187,7 +145,7 @@
         <header class="card-head">
           <div>
             <h2 id="radar-title">10분 비 레이더</h2>
-            <p class="card-sub">RainViewer 과거 2시간 + 예보(nowcast) · 타일 지도</p>
+            <p class="card-sub">과거 2시간 관측 (줌 7 광역) · 타일 지도</p>
           </div>
           <span class="radar-time" id="radar-time">—</span>
         </header>
@@ -200,13 +158,13 @@
             <span class="radar-legend" aria-hidden="true">
               <em>약</em><i></i><em>강</em>
             </span>
-            <button id="radar-wide" class="wx-btn ghost" type="button">⤢ 광역(줌 7)</button>
-            <button id="radar-home" class="wx-btn ghost" type="button">⌖ 내 지역</button>
+            <button id="radar-wide" class="wx-btn ghost" type="button">⤢ 광역(줌 6)</button>
+            <button id="radar-home" class="wx-btn ghost" type="button">⌖ 내 지역(줌 7)</button>
           </div>
           <p class="radar-status" id="radar-status">레이더를 불러오는 중…</p>
           <p class="radar-hint">
-            비구름이 어디서 오는지 볼 때는 <b>광역</b>이 편해요 — <b>⤢ 광역(줌 7)</b>을 누르면 진주 기준
-            경남·남해·사천 앞바다까지 한 화면에 들어옵니다. 확대는 지도 <b>＋</b>, 원래대로는 <b>⌖ 내 지역</b>.
+            무료 레이더 타일은 <b>줌 7까지</b>만 지원해서 <b>줌 7</b>을 기본으로 열고, 더 넓게 볼 때는 <b>⤢ 광역(줌 6)</b>을 누르세요.
+            확대는 지도 <b>＋</b>(타일을 확대해 보여줌), 원래대로는 <b>⌖ 내 지역</b>.
           </p>
         </div>
       </section>
@@ -289,7 +247,7 @@
         <header class="card-head">
           <div>
             <h2 id="tl-title">시간대별 비행 타임라인 (48시간)</h2>
-            <p class="card-sub">줄을 누르면 그 시각으로 판정·카드가 바뀝니다. 초록 띠가 비행하기 좋은 구간.</p>
+            <p class="card-sub">지금 시각부터 48시간. 줄을 누르면 그 시각으로 판정·카드가 바뀝니다.</p>
           </div>
           <div class="tl-legend" aria-hidden="true">
             <span>🟢 양호</span><span>🟡 주의</span><span>🔴 자제</span>
@@ -306,17 +264,104 @@
       <p>
         데이터 <b>Open-Meteo</b>(ECMWF IFS 9km · GFS · JMA MSM 5km) · <b>Open-Meteo 대기질</b>(PM10·PM2.5·UV) ·
         <b>RainViewer</b> 레이더 · <b>NOAA SWPC</b> Kp · 역지오코딩 <b>BigDataCloud</b> ·
-        지도 © OpenStreetMap © CARTO
+        지도 © <b>Esri</b> (Dark/Light Gray Base · Reference)
       </p>
       <p class="wx-footer-dim">
-        기상청 공식 초단기예보는 위 <b>🇰🇷 기상청 초단기예보</b> 버튼에서 확인하세요.
+        기상청 공식 초단기예보는
+        <a href="https://www.weather.go.kr/w/weather/forecast/short-term.do" target="_blank" rel="noopener noreferrer">기상청 초단기예보</a>에서,
+        비행 공역은 <a href="https://drone.onestop.go.kr/" target="_blank" rel="noopener noreferrer">드론원스톱</a>에서 확인하세요.
         본 판정은 참고용이며 최종 비행 판단은 조종자 책임입니다.
       </p>
     </footer>
   </div>
 
+  <!-- ======================= 모달: 지역 선택 ======================= -->
+  <div class="wx-modal" id="loc-modal" hidden role="dialog" aria-modal="true" aria-labelledby="loc-modal-title">
+    <div class="wx-modal-bg" data-close="loc"></div>
+    <div class="wx-modal-card">
+      <div class="wx-modal-head">
+        <h2 id="loc-modal-title">지역 선택</h2>
+        <button class="wx-ibtn" type="button" data-close="loc" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="wx-modal-body">
+        <div class="wx-search">
+          <label class="sr-only" for="loc-search">도시 검색</label>
+          <input id="loc-search" class="wx-input" type="search" autocomplete="off"
+                 placeholder="도시 검색 (예: 부산, 삼천포)" enterkeyhint="search">
+          <button id="btn-search" class="wx-btn" type="button">🔍</button>
+          <ul id="search-results" class="wx-suggest" hidden></ul>
+        </div>
+
+        <div class="wx-modal-sec">
+          <span class="wx-modal-label">빠른 지역</span>
+          <div class="preset-row" id="preset-row">
+            <button type="button" class="preset-btn" data-preset="jinju">진주(초전·하대동)</button>
+            <button type="button" class="preset-btn" data-preset="sacheon">사천/삼천포</button>
+            <button type="button" class="preset-btn" data-preset="namhae">남해</button>
+            <button type="button" class="preset-btn" data-preset="sancheon">산청</button>
+            <button type="button" class="preset-btn" data-preset="seoul">서울</button>
+          </div>
+        </div>
+
+        <div class="wx-modal-sec">
+          <div class="wx-fav-head">
+            <span class="wx-modal-label">⭐ 즐겨찾기</span>
+            <button id="fav-add" class="wx-btn tiny accent" type="button" hidden>⭐ 이 지역 추가</button>
+            <button id="fav-edit" class="wx-btn tiny ghost" type="button" aria-pressed="false">편집</button>
+          </div>
+          <div class="fav-chips" id="fav-chips"></div>
+        </div>
+      </div>
+
+      <div class="wx-modal-foot">
+        <a class="wx-link" href="https://www.weather.go.kr/w/weather/forecast/short-term.do" target="_blank" rel="noopener noreferrer">🇰🇷 기상청 초단기예보</a>
+        <a class="wx-link" href="https://drone.onestop.go.kr/" target="_blank" rel="noopener noreferrer">🗺️ 드론원스톱 공역</a>
+        <button class="wx-btn" type="button" data-close="loc">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= 모달: 설정 ======================= -->
+  <div class="wx-modal" id="set-modal" hidden role="dialog" aria-modal="true" aria-labelledby="set-modal-title">
+    <div class="wx-modal-bg" data-close="set"></div>
+    <div class="wx-modal-card">
+      <div class="wx-modal-head">
+        <h2 id="set-modal-title">설정</h2>
+        <button class="wx-ibtn" type="button" data-close="set" aria-label="닫기">✕</button>
+      </div>
+      <div class="wx-modal-body">
+        <div class="wx-set-row">
+          <span class="wx-set-label">테마</span>
+          <button id="btn-theme" class="wx-btn" type="button" aria-pressed="false"
+                  title="다크 ↔ 야외 고대비 라이트">☀️ 야외 라이트로</button>
+        </div>
+        <div class="wx-set-row">
+          <span class="wx-set-label">바람 단위</span>
+          <div class="seg unit" id="unit-switch" role="group" aria-label="바람 단위 선택">
+            <button type="button" data-unit="both" class="is-active" aria-pressed="true">동시</button>
+            <button type="button" data-unit="ms" aria-pressed="false">m/s</button>
+            <button type="button" data-unit="kt" aria-pressed="false">kt</button>
+          </div>
+        </div>
+        <div class="wx-set-row">
+          <span class="wx-set-label">앱 열 때 현재 위치</span>
+          <label class="wx-switch" title="앱을 열 때 현재 위치로 자동 조회">
+            <input type="checkbox" id="auto-gps">
+            <span class="wx-switch-track" aria-hidden="true"></span>
+            <span class="wx-switch-label" id="auto-gps-label">꺼짐</span>
+          </label>
+        </div>
+        <p class="wx-set-note">바람 단위는 비교표·드론 판정에 모두 적용됩니다. 위치 권한을 허용하면 📍 버튼으로 언제든 현재 위치를 조회할 수 있어요.</p>
+      </div>
+      <div class="wx-modal-foot">
+        <button class="wx-btn" type="button" data-close="set">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/weather.js?v=v2.5"></script>
+  <script src="js/weather.js?v=v2.6"></script>
   <script>
     // PWA: 홈 화면 추가 + 앱 껍데기 오프라인 캐시 (외부 API는 가로채지 않음)
     if ('serviceWorker' in navigator) {
