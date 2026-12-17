@@ -138,7 +138,8 @@
     P.mode = 'solo';
     P.meId = 'me';
     P.q = 0;
-    P.pendingLocalThrows = 0;
+    P.pendingThrows = [];
+    $('#room-tag-box').innerHTML = '🤖 연습';
 
     var sim = new S.Sim({ onEvent: onSimEvent });
     sim.addFighter({ id: 'me', name: name, char: S.CHARS[P.charIndex].e, colorIndex: 0, isLocal: true });
@@ -243,7 +244,7 @@
       P.status = 'wait';
       P.roomPlayers = room.players || {};
       $('#wait-code').textContent = code;
-      $('#room-tag').textContent = code;
+      $('#room-tag-box').innerHTML = '방 <b id="room-tag">' + S.esc(code) + '</b>';
       showScreens('wait');
       showApp(false);
       startPolling();

@@ -86,8 +86,8 @@ body.sb-phone {
 /* ---------- 미니 설원 ---------- */
 .p-arena {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 120px;
+  flex: 0 0 auto;
+  height: clamp(200px, 37vh, 330px);
   margin: 0 10px;
   border-radius: 18px;
   overflow: hidden;
@@ -156,7 +156,8 @@ body.sb-phone {
 
 /* ---------- 중간: 내 체력 + 타겟 + 피드 ---------- */
 .p-mid {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 7px 10px 0;
   display: flex;
   flex-direction: column;
@@ -190,28 +191,57 @@ body.sb-phone {
 .my-line .hp-num { font-variant-numeric: tabular-nums; min-width: 3.4em; text-align: right; color: #eaf6ff; }
 .my-line .kills { color: var(--gold); font-variant-numeric: tabular-nums; }
 
-.targets {
-  display: flex;
-  gap: 5px;
-  overflow-x: auto;
+/* 폰에서는 타겟 칩을 2열 카드 그리드로 (많은 인원도 한눈에) */
+.sb-phone .targets {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-content: start;
+  overflow-y: auto;
   padding: 1px 1px 4px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
 }
-.targets::-webkit-scrollbar { display: none; }
+.sb-phone .targets::-webkit-scrollbar { width: 0; }
+.sb-phone .tchip {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+.sb-phone .tchip .tname { flex: 1 1 auto; text-align: left; }
+.sb-phone .tchip .thp { width: 34px; }
 
 .feed {
-  min-height: 17px;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
   font-size: 10.5px;
   font-weight: 800;
-  color: #b9d3ee;
+  color: #dcecff;
   overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .8);
 }
-.feed .fl { animation: killIn .25s ease-out both; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed .fl {
+  animation: killIn .25s ease-out both;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(6, 16, 32, .55);
+  border-radius: 6px;
+  padding: 1px 6px;
+  align-self: flex-start;
+  max-width: 100%;
+}
 .feed .fl b { color: var(--gold); }
 @keyframes killIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 
@@ -476,7 +506,7 @@ body.sb-phone {
 
 /* 아주 작은 화면 */
 @media (max-height: 660px) {
-  .p-arena { min-height: 96px; }
+  .p-arena { height: clamp(160px, 33vh, 250px); }
   .p-bottom .charge-btn { height: 74px; }
   .p-bottom .shield-btn { width: 62px; height: 62px; border-radius: 18px; }
   .p-bottom .random-btn { height: 62px; }
@@ -485,6 +515,6 @@ body.sb-phone {
   .char-grid { gap: 4px; }
 }
 @media (max-height: 560px) {
-  .feed { display: none; }
+  .p-arena { height: 150px; }
   .p-bottom .charge-btn { height: 66px; }
 }

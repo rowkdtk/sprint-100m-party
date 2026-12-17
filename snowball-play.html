@@ -8,15 +8,15 @@
   <meta name="theme-color" content="#071528">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <script>window.__sbErr=[];addEventListener('error',function(e){window.__sbErr.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+(e.lineno||0));});addEventListener('unhandledrejection',function(e){window.__sbErr.push('promise: '+((e.reason&&e.reason.message)||e.reason));});</script>
-  <link rel="stylesheet" href="css/snowball.css?v=20261217s4">
-  <link rel="stylesheet" href="css/snowball-play.css?v=20261217s4">
+  <link rel="stylesheet" href="css/snowball.css?v=20261217s5">
+  <link rel="stylesheet" href="css/snowball-play.css?v=20261217s5">
 </head>
 <body class="sb-page sb-phone">
 
   <!-- ================= 경기 화면 ================= -->
   <div class="phone hidden" id="phone-app">
     <header class="p-top">
-      <div class="room-tag">방 <b id="room-tag">----</b></div>
+      <div class="room-tag" id="room-tag-box">방 <b id="room-tag">----</b></div>
       <div class="mini-hud">
         <span class="m" id="mini-alive">👥 0</span>
         <span class="m" id="mini-time">⏱ 0:00</span>
@@ -32,6 +32,7 @@
         <span class="tag hidden" id="arena-fever">🔥 피버</span>
       </div>
       <div class="fever-veil" id="fever-veil"></div>
+      <div class="feed" id="feed"></div>
       <div class="dead-veil">
         <span class="big">⛄</span>
         <span id="dead-text">탈락! 관전 중…</span>
@@ -47,7 +48,6 @@
         <span class="kills" id="my-kills">🎯 0</span>
       </div>
       <div class="targets" id="targets"></div>
-      <div class="feed" id="feed"></div>
     </section>
 
     <footer class="p-bottom">
@@ -131,11 +131,11 @@
   <div id="toast" class="toast"></div>
 
   <script src="js/config.js"></script>
-  <script src="js/snowball-common.js?v=20261217s4"></script>
-  <script src="js/snowball-sound.js?v=20261217s4"></script>
-  <script src="js/snowball-sim.js?v=20261217s4"></script>
-  <script src="js/snowball-arena.js?v=20261217s4"></script>
-  <script src="js/snowball-net.js?v=20261217s4"></script>
-  <script src="js/snowball-play.js?v=20261217s4"></script>
+  <script src="js/snowball-common.js?v=20261217s5"></script>
+  <script src="js/snowball-sound.js?v=20261217s5"></script>
+  <script src="js/snowball-sim.js?v=20261217s5"></script>
+  <script src="js/snowball-arena.js?v=20261217s5"></script>
+  <script src="js/snowball-net.js?v=20261217s5"></script>
+  <script src="js/snowball-play.js?v=20261217s5"></script>
 </body>
 </html>
