@@ -63,6 +63,8 @@
               var msg = '실시간 서버 요청에 실패했어요. (' + res.status + ')';
               if (res.status === 401 || res.status === 403) {
                 msg = 'Firebase 권한이 막혀 있어요. Realtime Database 규칙(.read/.write)을 확인해 주세요.';
+              } else if (res.status === 404) {
+                msg = 'Firebase 주소를 찾을 수 없어요. databaseURL을 다시 확인해 주세요.';
               }
               throw new NetError(msg, res.status, data);
             }
