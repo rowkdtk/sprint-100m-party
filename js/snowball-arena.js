@@ -1007,7 +1007,7 @@
     c.textBaseline = 'middle';
     var glyph = alive ? f.char : '⛄';
     if (!alive) c.globalAlpha = 0.86;
-    this.drawGlyph(c, glyph, s, 0, 0);
+    this.drawGlyph(c, glyph, s * (alive ? 1 : 1.45), 0, 0);
     c.restore();
 
     /* 얼음 결정 (탈락) */
