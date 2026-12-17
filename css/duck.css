@@ -686,10 +686,17 @@ h1, h2, p { margin: 0; word-break: keep-all; }
   border-color: rgba(255, 209, 102, .6);
 }
 .rank-chip.last-place {
-  background: rgba(255, 107, 107, .18);
-  border-color: rgba(255, 107, 107, .55);
+  background: #ff6b6b;
+  border-color: #ffb3b3;
+  color: #2a0606;
   position: sticky;
   right: 0;
+  z-index: 2;
+  box-shadow: -12px 0 14px -4px rgba(2, 18, 26, .85);
+}
+.rank-chip.last-place .rc-rank {
+  background: #5e0d0d;
+  color: #fff;
 }
 
 body.racing .topbar { padding-top: 4px; padding-bottom: 4px; }
@@ -760,14 +767,16 @@ body.racing .topbar { padding-top: 4px; padding-bottom: 4px; }
 }
 .winner-hat {
   position: absolute;
-  top: 0;
-  left: 24%;
-  font-size: clamp(22px, 4.6vh, 46px);
+  top: -.1em;
+  left: -.05em;
+  font-size: .46em;
+  line-height: 1;
   z-index: 2;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5));
 }
 .winner-emoji {
   position: relative;
+  display: inline-block;
   font-size: clamp(44px, 9vh, 96px);
   line-height: 1;
   z-index: 1;
