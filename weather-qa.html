@@ -2,16 +2,44 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <title>weather.html QA — 390 / 1280 뷰포트 확인용(임시)</title>
+  <title>weather.html QA — 뷰포트 확인용(임시)</title>
   <style>
     html,body{ margin:0; background:#0a0f1a; }
-    iframe{ border:0; display:block; background:#0a0f1a; }
-    #phone{ position:absolute; left:0; top:0; width:390px; height:844px; }
-    #desk{ position:absolute; left:0; top:900px; width:1280px; height:800px; }
+    iframe{ border:0; display:block; background:#0a0f1a; position:absolute; left:0; top:0; }
+    #desk{ top:900px; }
   </style>
 </head>
 <body>
-  <iframe id="phone" src="weather.html?qa=phone&amp;v=8" width="390" height="844" title="phone 390x844" aria-hidden="true"></iframe>
-  <iframe id="desk" src="weather.html?qa=desk&amp;v=8" width="1280" height="800" title="desktop 1280x800" aria-hidden="true"></iframe>
+  <div id="frames"></div>
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var w = p.get('w') || '390';
+      var h = p.get('h') || '844';
+      var tab = p.get('tab') || 'daily';
+      var v = p.get('v') || '9';
+      var desk = p.get('desk') === '1';
+      // 페이지 스냅샷이 iframe 내용으로 채워지지 않도록 잠시 뒤에 붙인다(검수용 임시 페이지).
+      setTimeout(function () {
+        var f = document.createElement('iframe');
+        f.id = 'phone';
+        f.width = w; f.height = h;
+        f.style.width = w + 'px'; f.style.height = h + 'px';
+        f.title = 'viewport ' + w + 'x' + h;
+        f.src = 'weather.html?qa=1&tab=' + tab + '&v=' + v;
+        document.getElementById('frames').appendChild(f);
+
+        if (desk) {
+          var d = document.createElement('iframe');
+          d.id = 'desk';
+          d.width = 1280; d.height = 800;
+          d.style.width = '1280px'; d.style.height = '800px';
+          d.title = 'desktop 1280x800';
+          d.src = 'weather.html?qa=desk&v=' + v;
+          document.getElementById('frames').appendChild(d);
+        }
+      }, 2500);
+    })();
+  </script>
 </body>
 </html>

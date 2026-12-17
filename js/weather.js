@@ -949,6 +949,7 @@
         showFailures();
       }
       state.loading = false;
+      if (state.wantTab === 'drone') setTab('drone');
       return loadKp().then(function () {
         var it = selectedItem();
         if (it) renderCards(it);
@@ -1424,6 +1425,10 @@
     bind();
     state.favs = loadFavs();
     renderFavs();
+
+    var p = null;
+    try { p = new URLSearchParams(location.search); } catch (e) { p = null; }
+    state.wantTab = p ? p.get('tab') : null;
     var auto = readAuto();
     var cb = q('auto-gps');
     if (cb) cb.checked = auto;
