@@ -957,6 +957,7 @@ html[data-theme="light"] .verdict-best:empty{ display:none; }
 .cmp-table th.rowhead{ min-width:96px; font-size:10.5px; }
 .cmp-table thead th.sticky{ min-width:96px; }
 .cmp-table th.rowhead .u{ display:block; margin-left:11px; font-size:9px; }
+.cmp-table td .u{ font-size:10px; color:var(--dim); }
 .cmp-table td .u.wx-wxtext{ white-space:normal; word-break:keep-all; overflow-wrap:break-word; line-height:1.15; font-size:9px; }
 .cmp-legend .chip{ font-size:10px; padding:3px 7px; }
 
