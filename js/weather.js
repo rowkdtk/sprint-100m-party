@@ -151,6 +151,20 @@
     };
   }
 
+  function kstStamp(utcIso) {
+    // '2026-12-17T09:00:00' (UTC) -> '12/17 18:00 KST'
+    try {
+      var d = new Date(utcIso.indexOf('Z') >= 0 ? utcIso : utcIso + 'Z');
+      var p = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(d);
+      var o = {};
+      p.forEach(function (x) { o[x.type] = x.value; });
+      return o.month + '/' + o.day + ' ' + o.hour + ':' + o.minute + ' KST';
+    } catch (e) { return utcIso; }
+  }
+
   /* ---------------- 데이터 요청 ---------------- */
 
   function fetchJSON(url) {
@@ -512,7 +526,8 @@
     var names = ['오늘', '내일', '모레'];
     var html = '';
     dates.forEach(function (d, i) {
-      var label = (names[i] || dateMini(d)) + ' <em>' + dateMini(d) + '</em>';
+      var nm = names[i];
+      var label = nm ? (nm + ' <em>' + dateMini(d) + '</em>') : dateMini(d);
       html += '<button type="button" data-day="' + d + '"' +
         (state.dayFilter === d ? ' class="is-active"' : '') + '>' + label + '</button>';
     });
@@ -529,12 +544,7 @@
     });
   }
 
-  function cellWind(v, extraCls) {
-    if (v == null) return '<td class="empty">—</td>';
-    return '<td class="' + (extraCls || '') + '" title="' + windText(v) + '">' +
-      '<span class="v ' + windLv(v) + '">' + num(v, 1) + '</span>' +
-      '<span class="u">' + ktOf(v) + ' kt</span></td>';
-  }
+
 
   function renderTable() {
     var table = q('cmp-table');
@@ -790,7 +800,7 @@
       '<div class="d-rows">' +
       '<div class="d-row"><span class="k">상태</span><span class="v">' +
       (kp ? (kp.value >= 5 ? '지자기 주의' : '안정 (4 이하)') : '확인 불가') + '</span></div>' +
-      '<div class="d-row"><span class="k">관측 시각</span><span class="v">' + (kp && kp.timeTag ? kp.timeTag.replace('T', ' ').slice(0, 16) + ' UTC' : '—') + '</span></div>' +
+      '<div class="d-row"><span class="k">관측 시각</span><span class="v">' + (kp && kp.timeTag ? kstStamp(kp.timeTag) : '—') + '</span></div>' +
       '<div class="d-row"><span class="k">일출 / 일몰</span><span class="v">' + m.sunrise + ' / ' + m.sunset + '</span></div>' +
       '<div class="d-row"><span class="k">현재</span><span class="v">' + (m.isDay ? '☀️ 주간 — 비행 가능 시간' : '🌙 야간 — 승인 필요') + '</span></div>' +
       '</div>' +
@@ -1140,7 +1150,7 @@
 
     if (addBtn) {
       addBtn.hidden = (cur >= 0) || !state.series.length;
-      addBtn.textContent = '⭐ 이 지역 추가';
+      addBtn.textContent = '⭐ 즐겨찾기 추가';
     }
     if (editBtn) editBtn.setAttribute('aria-pressed', state.favEdit ? 'true' : 'false');
   }
