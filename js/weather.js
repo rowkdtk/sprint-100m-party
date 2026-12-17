@@ -886,7 +886,7 @@
       add('warn', '🔋', '기온 ' + num(m.temp, 1) + '℃ — 배터리 20℃ 이상 예열 권장.');
     }
 
-    // Kp는 실시간 값이라 '현재 시각' 판정에만, 6시간 이내 데이터일 때만 반영한다.
+    // Kp는 실시간 값이라 '현재 시각' 판정에만, 9시간 이내 데이터일 때만 반영한다.
     if (isNow && state.kp && !state.kp.stale && state.kp.value >= 5) {
       add('warn', '🧭', 'Kp ' + num(state.kp.value, 1) + ' — 지자기 활동 주의(GPS 오차·컴퍼스 흔들림 가능).');
     }
@@ -1580,7 +1580,7 @@
     altHtml += (shearTag ? shearTag + '<br>' : '') +
       '<p class="d-src">고도풍 출처 — 80m: ' + m.w80src + ' / 120m: ' + m.w120src +
       ' (JMA MSM은 고도풍 미제공)</p>' +
-      '<p class="d-note">상공 돌풍은 고도풍에 <b>고도 감쇠 계수</b>(지상 돌풍비 초과분 45%만 반영, 상한 1.4)를 곱한 <b>추정값</b>입니다. ' + +
+      '<p class="d-note">상공 돌풍은 고도풍에 <b>고도 감쇠 계수</b>(지상 돌풍비 초과분 45%만 반영, 상한 1.4)를 곱한 <b>추정값</b>입니다. ' +
       '윈드시어는 지상 10m ↔ ' + esc(m.aloftLabel) + ' 풍속차 5 m/s 이상 또는(상공 바람이 있을 때) 풍향차 60° 이상일 때 표시합니다.</p>';
     setCard('dc-alt', altHtml);
 
@@ -1621,7 +1621,7 @@
     /* 5. 기온 · 이슬점 · 배터리 */
     var batteryTag = '';
     if (m.temp != null && m.temp <= 0) batteryTag = '<span class="d-tag bad">영하 — 예열 필수</span>';
-    else if (m.temp != null && m.temp <= 5) batteryTag = '<span class="d-tag warn">배터리 10℃+ 예열</span>';
+    else if (m.temp != null && m.temp <= 5) batteryTag = '<span class="d-tag warn">배터리 20℃+ 예열 권장</span>';
     else batteryTag = '<span class="d-tag ok">예열 부담 적음</span>';
     var dewHtml =
       '<div class="d-main"><span class="num">' + num(m.temp, 1) + '</span><span class="msr">°C 기온</span></div>' +
@@ -1672,7 +1672,7 @@
       '<div class="d-row"><span class="k">일출 / 일몰</span><span class="v">' + m.sunrise + ' / ' + m.sunset + '</span></div>' +
       '<div class="d-row"><span class="k">현재</span><span class="v">' + (m.isDay ? '☀️ 주간 — 비행 가능 시간' : '🌙 야간 — 승인 필요') + '</span></div>' +
       '</div>' +
-      '<p class="d-note">Kp 5 이상이면 GPS 오차가 커집니다(3시간 간격 발표, 6시간 넘게 지난 값은 판정에 넣지 않습니다). ' +
+      '<p class="d-note">Kp 5 이상이면 GPS 오차가 커집니다(3시간 간격 발표, 9시간 넘게 지난 값은 판정에 넣지 않습니다). ' +
       (item.isNow ? '지금 이 시각 판정에 반영합니다.' : '실시간 값이라 <b>현재 시각 판정에만</b> 반영하고, 이 미래 시각 판정에는 넣지 않습니다.') +
       ' 사천공항 관제권(반경 9.3km) 인접 — 반경 안에서는 비행 전 관제 협의가 필요합니다.</p>';
     setCard('dc-space', kpHtml);
@@ -1966,7 +1966,9 @@
       value: v,
       timeTag: rawTag,
       ageHours: ageHours,
-      stale: (ageHours != null && ageHours > 6)   // Kp는 3시간 간격 발표 — 6시간 넘으면 판정 보류
+      // Kp는 3시간 간격 발표 + 발표 지연이 1~2시간 있어 정상값도 5시간대가 나온다.
+      // 세 번(9시간) 넘게 새 값이 없으면 구형 데이터로 보고 판정에서 뺀다.
+      stale: (ageHours != null && ageHours > 9)
     };
   }
 
