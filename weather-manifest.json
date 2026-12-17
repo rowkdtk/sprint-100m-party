@@ -1,0 +1,18 @@
+{
+  "name": "진주 날씨 & 드론 비행",
+  "short_name": "날씨·드론",
+  "description": "ECMWF·GFS·JMA 3모델 1시간 비교와 DJI Air 3 비행 판정을 한 화면에서 보는 대시보드.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./weather.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0a0f1a",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "icons/wx-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icons/wx-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/wx-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

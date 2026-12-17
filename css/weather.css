@@ -59,7 +59,8 @@ em{ font-style:normal; }
 .wx-shell{
   max-width:1180px;
   margin:0 auto;
-  padding:16px 14px 40px;
+  /* Safe Area(iPhone 홈 화면 앱·노치) 대응 */
+  padding:calc(16px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
   display:flex;
   flex-direction:column;
   gap:14px;
@@ -616,6 +617,95 @@ em{ font-style:normal; }
 .wx-footer b{ color:var(--dim); }
 .wx-footer-dim{ margin-top:4px; }
 
+/* ============================================================
+   V2 — PWA · 한 줄 합의 · 대기질 · 단위 전환 · 내풍 부하 · 테마
+   ============================================================ */
+
+/* 헤더 아이콘 버튼(테마) */
+.wx-btn.icon{
+  width:34px; height:34px; padding:0; flex:none;
+  font-size:15px; line-height:1; border-radius:10px;
+}
+.wx-brand .wx-btn.icon{ margin-left:auto; }
+
+/* 바람 단위 3단 전환 */
+.wx-unit-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+.wx-unit-label{ font-size:11px; font-weight:700; color:var(--dim-2); letter-spacing:.2px; }
+.seg.unit{ padding:3px; }
+.seg.unit button{ font-size:11px; padding:5px 9px; }
+
+/* 3모델 한 줄 합의 배너 */
+.wx-consensus{
+  display:flex; flex-direction:column; gap:6px;
+  background:linear-gradient(180deg,#12233c 0%,#101a2b 72%);
+  border-color:#2a4368;
+}
+.con-head{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.con-head h2{ font-size:13.5px; letter-spacing:-.2px; }
+.con-range{
+  font-size:10px; font-weight:700; color:var(--dim-2);
+  background:#111d31; border-radius:999px; padding:2px 7px; margin-left:3px;
+}
+.con-badge{
+  margin-left:auto; font-size:10.5px; font-weight:800; white-space:nowrap;
+  border-radius:999px; padding:3px 9px; border:1px solid transparent;
+}
+.con-badge.ok{ color:#9ff0cd; background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.35); }
+.con-badge.diff{ color:#ffe08a; background:rgba(251,191,36,.14); border-color:rgba(251,191,36,.42); }
+.con-badge.wait{ color:var(--dim-2); background:#111d31; border-color:var(--line); }
+.con-main{ font-size:13px; line-height:1.5; color:var(--txt); }
+.con-main b{ color:#cfe6ff; }
+.con-diff{ font-size:11.5px; line-height:1.5; color:var(--dim); }
+.con-diff.is-diff{ color:#ffe0a3; }
+
+/* 대기질 · UV 지표 */
+.now-stats li.air{ background:linear-gradient(180deg,#0f1e33,#0c1524); }
+.now-stats .v .g{
+  display:inline-block; margin-left:5px; vertical-align:1px;
+  font-size:9.5px; font-weight:800; border-radius:999px; padding:1px 6px;
+}
+.g-ok{ color:#9ff0cd; background:rgba(52,211,153,.14); }
+.g-mid{ color:#bfe9ff; background:rgba(56,189,248,.14); }
+.g-bad{ color:#ffe08a; background:rgba(251,191,36,.15); }
+.g-vbad{ color:#ffb4b4; background:rgba(248,113,113,.16); }
+
+/* 내풍 부하율 프로그레스 */
+.load-wrap{ margin-top:12px; border-top:1px dashed var(--line-soft); padding-top:10px; }
+.load-head{
+  display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+  font-size:11.5px; font-weight:700; color:var(--dim);
+}
+.load-head em{ font-style:normal; font-size:10.5px; font-weight:600; color:var(--dim-2); margin-left:4px; }
+.load-head b{ font-size:15px; font-variant-numeric:tabular-nums; color:var(--txt); }
+.load-bar{ height:8px; border-radius:5px; background:#16233a; overflow:hidden; margin-top:6px; }
+.load-bar i{ display:block; height:100%; border-radius:5px; transition:width .18s ease; }
+.load-bar i.is-ok{ background:linear-gradient(90deg,#34d399,#7ee0c0); }
+.load-bar i.is-warn{ background:linear-gradient(90deg,#fbbf24,#fcd34d); }
+.load-bar i.is-bad{ background:linear-gradient(90deg,#fb7185,#f87171); }
+.load-note{ font-size:10.5px; color:var(--dim-2); margin-top:6px; line-height:1.45; }
+
+/* 드론 탭 고정 경고 */
+.wx-airwarn{
+  margin:0; padding:9px 12px; border-radius:12px;
+  font-size:12px; font-weight:700; color:#ffe1a8; line-height:1.45;
+  background:rgba(251,191,36,.12); border:1px solid rgba(251,191,36,.45);
+}
+.wx-airwarn a{ color:#ffd166; text-decoration:underline; text-underline-offset:2px; }
+
+/* 고도별 바람 — 추정 돌풍 표기 */
+.d-alt-sub{ display:block; font-size:9.5px; font-weight:600; color:var(--dim-2); margin-top:1px; }
+.d-alt-row .val .est{ color:#ffcf8a; }
+
+/* 타임라인 감점 사유 아이콘 */
+.tl-flags{ grid-column:1 / -1; display:flex; gap:4px; flex-wrap:wrap; margin-top:1px; }
+.tl-flags span{ font-size:10.5px; line-height:1; }
+.tl-legend2{ font-size:10.5px; color:var(--dim-2); margin-top:9px; line-height:1.5; }
+
+/* 레이더 광역 안내 */
+.radar-hint{ font-size:10.5px; color:var(--dim-2); line-height:1.55; }
+.radar-hint b{ color:var(--dim); }
+.radar-bar .wx-btn{ height:28px; font-size:11px; padding:0 9px; }
+
 /* ---------------- responsive ---------------- */
 
 
@@ -631,7 +721,10 @@ em{ font-style:normal; }
 }
 
 @media (min-width:720px){
-  .wx-shell{ padding:20px 20px 48px; gap:16px; }
+  .wx-shell{
+    padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+    gap:16px;
+  }
   .wx-header{ padding:16px 18px; }
   .wx-brand-text h1{ font-size:21px; }
   .wx-loc-row,.wx-search{ flex:0 1 auto; }
@@ -663,3 +756,119 @@ em{ font-style:normal; }
 @media (prefers-reduced-motion:reduce){
   *{ transition:none !important; animation:none !important; }
 }
+
+/* ============================================================
+   테마 — 야외 고대비 라이트 (☀️)
+   다크가 기본, html[data-theme="light"] 일 때만 아래가 적용됩니다.
+   ============================================================ */
+
+html[data-theme="light"]{
+  --bg:#eef3fa;
+  --bg-grad:#e7eefa;
+  --card:#ffffff;
+  --card-2:#f7fafd;
+  --line:#b9c9dc;
+  --line-soft:#dbe5f0;
+  --txt:#0a1420;
+  --dim:#2c4057;
+  --dim-2:#5a7086;
+  --accent:#0b6ea8;
+  --green:#0a7a52;
+  --amber:#9a6206;
+  --orange:#b45309;
+  --red:#b91c1c;
+  --ecmwf:#0b6ea8;
+  --gfs:#6d28d9;
+  --jma:#b45309;
+  color-scheme:light;
+}
+html[data-theme="light"] body.wx-page{
+  background:
+    radial-gradient(1100px 460px at 12% -8%, #d6e6fb 0%, rgba(214,230,251,0) 62%),
+    radial-gradient(900px 420px at 92% 0%, #dff2ff 0%, rgba(223,242,255,0) 58%),
+    var(--bg);
+}
+html[data-theme="light"] .wx-header{ background:linear-gradient(180deg,#ffffff 0%,#f2f7fd 100%); }
+html[data-theme="light"] .wx-select,
+html[data-theme="light"] .wx-input{ background:#fff; }
+html[data-theme="light"] .wx-btn{ background:#edf4fc; border-color:#c3d5e8; color:#0a1420; }
+html[data-theme="light"] .wx-btn:hover{ background:#dfeaf8; border-color:#9fbbd8; }
+html[data-theme="light"] .wx-btn:active{ background:#d3e3f5; }
+html[data-theme="light"] .wx-btn.ghost{ color:#2c4057; }
+html[data-theme="light"] .wx-btn.tiny.accent{ color:#0b5c8a; background:rgba(11,110,168,.10); border-color:rgba(11,110,168,.35); }
+html[data-theme="light"] .wx-fav-head .wx-btn.tiny[aria-pressed="true"]{ color:#8a5a00; background:rgba(251,191,36,.22); border-color:rgba(180,131,7,.45); }
+html[data-theme="light"] .wx-suggest{ background:#fff; box-shadow:0 14px 30px rgba(15,40,70,.18); }
+html[data-theme="light"] .wx-suggest li button:hover{ background:#eef5fd; }
+html[data-theme="light"] .wx-link{ background:#f4f8fd; color:#2c4057; border-color:#c3d5e8; }
+html[data-theme="light"] .wx-link:hover{ color:#0a1420; border-color:#8fb0d2; }
+html[data-theme="light"] .fav-chip{ background:#f4f8fd; border-color:#c3d5e8; }
+html[data-theme="light"] .fav-chip .fav-go{ color:#2c4057; }
+html[data-theme="light"] .fav-chip.is-active{ background:linear-gradient(180deg,#dcecff,#c9e0fa); border-color:#6ea8d8; }
+html[data-theme="light"] .fav-chip.is-active .fav-go{ color:#0a3c60; }
+html[data-theme="light"] .wx-switch-track{ background:#d9e5f2; border-color:#b3c7dc; }
+html[data-theme="light"] .wx-switch-track::after{ background:#7d95ad; }
+html[data-theme="light"] .wx-switch input:checked + .wx-switch-track{ background:#c4e6fb; border-color:#3f96c6; }
+html[data-theme="light"] .wx-switch input:checked + .wx-switch-track::after{ background:#0b6ea8; }
+html[data-theme="light"] .wx-tabs{ background:#e9f1fb; border-color:#c3d5e8; }
+html[data-theme="light"] .wx-tab{ color:#2c4057; }
+html[data-theme="light"] .wx-tab .tab-sub{ background:#dfeaf8; color:#5a7086; }
+html[data-theme="light"] .wx-tab.is-active{
+  background:linear-gradient(180deg,#ffffff,#e6f1fd);
+  border-color:#88b4dc; color:#06121f;
+  box-shadow:0 2px 8px rgba(15,40,70,.10);
+}
+html[data-theme="light"] .wx-tab.is-active .tab-sub{ background:#cfe4fa; color:#0a3c60; }
+html[data-theme="light"] .wx-card{ background:#fff; }
+html[data-theme="light"] .now-model{ color:#07456b; background:rgba(11,110,168,.10); border-color:rgba(11,110,168,.3); }
+html[data-theme="light"] .now-stats li{ background:#f7fafd; border-color:#dbe5f0; }
+html[data-theme="light"] .now-stats li.air{ background:linear-gradient(180deg,#f2f8ff,#f7fafd); }
+html[data-theme="light"] .wx-consensus{ background:linear-gradient(180deg,#f4f9ff,#ffffff 72%); border-color:#a9c8e6; }
+html[data-theme="light"] .con-range{ background:#e6f0fa; color:#3f5a75; }
+html[data-theme="light"] .con-main b{ color:#0a3c60; }
+html[data-theme="light"] .con-badge.ok{ color:#065f3d; background:rgba(10,122,82,.10); border-color:rgba(10,122,82,.3); }
+html[data-theme="light"] .con-badge.diff{ color:#7a4c00; background:rgba(251,191,36,.22); border-color:rgba(180,131,7,.4); }
+html[data-theme="light"] .con-badge.wait{ background:#eaf1f9; color:#5a7086; border-color:#c3d5e8; }
+html[data-theme="light"] .con-diff.is-diff{ color:#8a5300; }
+html[data-theme="light"] .seg{ background:#edf4fc; border-color:#c3d5e8; }
+html[data-theme="light"] .seg button{ color:#2c4057; }
+html[data-theme="light"] .seg button.is-active{ background:#cfe4fa; color:#0a3c60; }
+html[data-theme="light"] .chip{ background:#f4f8fd; border-color:#dbe5f0; }
+html[data-theme="light"] .cmp-scroll{ background:#fff; border-color:#dbe5f0; }
+html[data-theme="light"] .cmp-table thead th{ background:#eef5fc; color:#4a637c; }
+html[data-theme="light"] .cmp-table thead tr.dayrow th{ background:#e1edfa; color:#1e3245; }
+html[data-theme="light"] .cmp-table th.rowhead{ background:#f5f9fd; color:#33465c; }
+html[data-theme="light"] .cmp-table thead th.sticky{ background:#e6f0fb; color:#33465c; }
+html[data-theme="light"] .cmp-table td{ background:#fff; }
+html[data-theme="light"] .cmp-table td.now-cell{ background:#fff6d9; }
+html[data-theme="light"] .cmp-table .day-start{ border-left-color:#9db8d4; }
+html[data-theme="light"] .radar-time{ color:#07456b; background:rgba(11,110,168,.10); border-color:rgba(11,110,168,.3); }
+html[data-theme="light"] .radar-map{ background:#e8f0f8; border-color:#dbe5f0; }
+html[data-theme="light"] .radar-map .leaflet-control-attribution{ background:rgba(255,255,255,.9); color:#33465c; }
+html[data-theme="light"] .radar-map .leaflet-control-zoom a{ background:#fff; color:#1e3245; border-color:#c3d5e8; }
+html[data-theme="light"] .verdict-card[data-level="good"]{ background:linear-gradient(180deg,#e6faf1,#ffffff 66%); border-color:rgba(10,122,82,.4); }
+html[data-theme="light"] .verdict-card[data-level="warn"]{ background:linear-gradient(180deg,#fff5dd,#ffffff 66%); border-color:rgba(180,131,7,.42); }
+html[data-theme="light"] .verdict-card[data-level="bad"]{ background:linear-gradient(180deg,#ffe9e9,#ffffff 66%); border-color:rgba(185,28,28,.38); }
+html[data-theme="light"] .verdict-wind{ background:#f5f9fd; border-color:#dbe5f0; color:#2c4057; }
+html[data-theme="light"] .verdict-wind b{ color:#0a1420; }
+html[data-theme="light"] .verdict-reasons li{ background:#f8fbff; border-color:#e0e9f3; color:#1d3244; }
+html[data-theme="light"] .verdict-reasons li.is-ok{ color:#4a637c; }
+html[data-theme="light"] .verdict-best{ color:#065f3d; background:rgba(10,122,82,.08); border-color:rgba(10,122,82,.35); }
+html[data-theme="light"] .load-bar{ background:#e2ebf5; }
+html[data-theme="light"] .wx-airwarn{ color:#7a4c00; background:rgba(251,191,36,.2); border-color:rgba(180,131,7,.45); }
+html[data-theme="light"] .wx-airwarn a{ color:#8a5300; }
+html[data-theme="light"] .d-alt-row .bar{ background:#e2ebf5; }
+html[data-theme="light"] .d-tag.ok{ color:#065f3d; background:rgba(10,122,82,.09); border-color:rgba(10,122,82,.28); }
+html[data-theme="light"] .d-tag.warn{ color:#7a4c00; background:rgba(251,191,36,.18); border-color:rgba(180,131,7,.38); }
+html[data-theme="light"] .d-tag.bad{ color:#8f1414; background:rgba(185,28,28,.09); border-color:rgba(185,28,28,.3); }
+html[data-theme="light"] .tl-row{ background:#fff; border-color:#e0e9f3; }
+html[data-theme="light"] .tl-row:hover{ background:#f1f7fd; }
+html[data-theme="light"] .tl-row.is-selected{ background:#e8f3ff; outline-color:#6ea8d8; }
+html[data-theme="light"] .wx-alert{ background:rgba(185,28,28,.07); border-color:rgba(185,28,28,.35); color:#8f1414; }
+html[data-theme="light"] .wx-wind-lv-0{ color:#0a7a52; }
+html[data-theme="light"] .wx-wind-lv-1{ color:#3f7d16; }
+html[data-theme="light"] .wx-wind-lv-2{ color:#8a6205; }
+html[data-theme="light"] .wx-wind-lv-3{ color:#b45309; }
+html[data-theme="light"] .wx-wind-lv-4{ color:#b91c1c; }
+html[data-theme="light"] .wx-rain{ color:#0b5c8a; }
+html[data-theme="light"] .d-alt-row .val .est{ color:#8a5300; }
+html[data-theme="light"] .verdict-best:empty{ display:none; }
