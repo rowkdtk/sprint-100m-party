@@ -43,7 +43,8 @@
   var CACHE_MAX = 8;
   var FRESH_MS = 30 * 60 * 1000;        // 30분 신선
   var STALE_MS = 12 * 60 * 60 * 1000;   // 12시간까지만 쓰는 stale
-  var NET_TIMEOUT = 8000;               // 8초 타임아웃
+  var NET_TIMEOUT = 10000;              // 10초 타임아웃
+  var NET_TIMEOUT_LONG = 15000;         // 3모델 한 번에 받을 때
   var KP_TTL = 30 * 60 * 1000;          // Kp 메모리 캐시 30분
   var AIR3_LIMIT = 12;                  // DJI Air 3 내풍 한계 m/s
 
@@ -140,6 +141,7 @@
     dataAt: 0,           // 데이터를 받은 시각
     cacheAge: 0,
     offline: false,
+    slow: false,          // 마지막 갱신이 타임아웃이었는지(‘응답 지연’ 표시)
     wantTab: null
   };
 
@@ -316,6 +318,42 @@
     return map;
   }
 
+  /* 세 모델을 한 번에 받는다 — 요청 1회로 줄여 응답 지연·레이트리밋에 덜 걸린다.
+     (여러 모델을 한 번에 요청하면 변수명에 _모델명 접미사가 붙고, normalize가 그걸 읽는다) */
+  function fetchModelsCombined() {
+    var params = new URLSearchParams();
+    params.set('latitude', state.lat);
+    params.set('longitude', state.lon);
+    params.set('hourly', VARS.join(','));
+    params.set('models', MODELS.map(function (m) { return m.api; }).join(','));
+    params.set('timezone', 'Asia/Seoul');
+    params.set('wind_speed_unit', 'ms');
+    params.set('forecast_days', '4');
+    return fetchJSONRetry(API + '?' + params.toString(), NET_TIMEOUT_LONG, 2).then(function (json) {
+      var out = {};
+      MODELS.forEach(function (md) {
+        var map = normalize(json, md.api);
+        if (Object.keys(map).length) out[md.key] = map;
+      });
+      if (!Object.keys(out).length) throw new Error('empty');
+      return out;
+    });
+  }
+
+  function fetchAllModels() {
+    return fetchModelsCombined().catch(function (e) {
+      if (window.__wx) window.__wx.dbg.push('combined: ' + (e && e.name ? e.name : '?'));
+      return Promise.all(MODELS.map(function (md) {
+        return fetchModel(md).then(function (map) { return { key: md.key, map: map }; });
+      })).then(function (arr) {
+        var out = {};
+        arr.forEach(function (r) { if (r.map && Object.keys(r.map).length) out[r.key] = r.map; });
+        if (!Object.keys(out).length) throw new Error('model data empty');
+        return out;
+      });
+    });
+  }
+
   function fetchModel(model) {
     var params = new URLSearchParams();
     params.set('latitude', state.lat);
@@ -325,7 +363,7 @@
     params.set('timezone', 'Asia/Seoul');
     params.set('wind_speed_unit', 'ms');
     params.set('forecast_days', '4');
-    return fetchJSON(API + '?' + params.toString()).then(function (json) {
+    return fetchJSONRetry(API + '?' + params.toString(), NET_TIMEOUT, 2).then(function (json) {
       return normalize(json, model.api);
     });
   }
@@ -342,7 +380,7 @@
     params.set('timezone', 'Asia/Seoul');
     params.set('wind_speed_unit', 'ms');
     params.set('forecast_days', '4');
-    return fetchJSON(API + '?' + params.toString());
+    return fetchJSONRetry(API + '?' + params.toString(), NET_TIMEOUT, 2);
   }
 
   function fetchJSONRetry(url, ms, tries) {
@@ -1508,7 +1546,7 @@
     var tail;
     if (state.dataAt) {
       var mins = Math.floor((Date.now() - state.dataAt) / 60000);
-      if (state.offline) tail = '오프라인 캐시 · ' + agoText(mins) + ' 전 데이터';
+      if (state.offline) tail = (state.slow ? '응답 지연 · 저장된 캐시' : '오프라인 캐시') + ' · ' + agoText(mins) + ' 전 데이터';
       else if (mins <= 0) tail = '방금 갱신';
       else tail = agoText(mins) + ' 전 갱신';
     } else {
@@ -1588,37 +1626,34 @@
     state.failures = [];
     setText('updated', cached ? '새 데이터 확인 중…' : '불러오는 중…');
 
-    var tasks = [];
-    var names = {};
-    MODELS.forEach(function (md) {
-      names['m_' + md.key] = md.label;
-      tasks.push(fetchModel(md).then(function (map) {
-        return { kind: 'model', key: md.key, map: map };
-      }));
-    });
-    tasks.push(fetchCurrent().then(function (j) { return { kind: 'current', data: j }; }));
-    tasks.push(fetchAir().then(function (j) { return { kind: 'air', data: j }; }));
+    var tasks = [
+      fetchAllModels().then(function (m) { return { kind: 'models', maps: m }; }),
+      fetchCurrent().then(function (j) { return { kind: 'current', data: j }; }),
+      fetchAir().then(function (j) { return { kind: 'air', data: j }; })
+    ];
+    var labels = ['모델 예보', '현재값', '대기질'];
 
     Promise.all(tasks.map(function (p, ti) {
       return p.then(function (r) { return r; }).catch(function (e) {
-        var label = ti < MODELS.length ? MODELS[ti].label : (ti === MODELS.length ? 'current' : 'air');
-        if (window.__wx) window.__wx.dbg.push(label + ': ' + (e && e.name ? e.name : '?') + ' / ' + (e && e.message ? e.message : String(e)));
-        return { kind: 'error', error: e };
+        if (window.__wx) window.__wx.dbg.push(labels[ti] + ': ' + (e && e.name ? e.name : '?') + ' / ' + (e && e.message ? e.message : String(e)));
+        return { kind: 'error', error: e, timeout: !!(e && e.name === 'AbortError') };
       });
     })).then(function (results) {
-      var maps = {}, current = null, air = null, errs = [];
+      var maps = {}, current = null, air = null, errs = [], timedOut = false;
       results.forEach(function (r) {
-        if (r && r.kind === 'model') {
-          if (r.map && Object.keys(r.map).length) maps[r.key] = r.map;
-          else errs.push(names['m_' + r.key] + ' 데이터 없음');
+        if (r && r.kind === 'models') {
+          maps = r.maps || {};
+          MODELS.forEach(function (md) { if (!maps[md.key]) errs.push(md.label + ' 데이터 없음'); });
         } else if (r && r.kind === 'current') {
           current = r.data;
         } else if (r && r.kind === 'air') {
           air = r.data;
         } else {
+          if (r && r.timeout) timedOut = true;
           errs.push('기본 예보');
         }
       });
+      if (timedOut) state.slow = true; else state.slow = false;
 
       if (!Object.keys(maps).length) throw new Error('model data empty');
 
@@ -1645,11 +1680,13 @@
       if (state.wantTab === 'drone' && state.tab !== 'drone') setTab('drone');
     }).catch(function (e) {
       state.loading = false;
+      var label = (e && e.name === 'AbortError') ? '응답 지연' : '네트워크';
       if (cached) {
         state.offline = true;
+        state.slow = (e && e.name === 'AbortError');
         state.dataAt = cached.data.t;
         updateStamp();
-        state.failures = ['네트워크 — 저장된 캐시로 표시'];
+        state.failures = [label + ' — 저장된 캐시로 표시'];
       } else {
         state.failures = ['예보 API'];
         setText('updated', '불러오기 실패 — 잠시 뒤 새로고침');
@@ -2314,7 +2351,7 @@
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
   window.__wx = {
-    errors: [], dbg: [], state: state, version: 'v2.7',
+    errors: [], dbg: [], state: state, version: 'v2.8',
     // QA용 손잡이: 시계열 재계산·현재 카드 다시 그리기 (라이브 점검에서 사용)
     rebuild: function () { var ok = rebuildFromData(); if (ok) renderAll(); return ok; },
     tick: hourTick
