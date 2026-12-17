@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>❄️ 눈싸움 서바이벌 — 전광판</title>
+  <meta name="description" content="모임·송년회·점심 내기용 눈싸움 서바이벌. TV 전광판에 띄우고 폰으로 참가! 꾹 눌러 눈덩이를 모아 왕눈덩이를 던지세요. 최대 16명.">
+  <meta name="theme-color" content="#071528">
+  <script>window.__sbErr=[];addEventListener('error',function(e){window.__sbErr.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+(e.lineno||0));});addEventListener('unhandledrejection',function(e){window.__sbErr.push('promise: '+((e.reason&&e.reason.message)||e.reason));});</script>
+  <link rel="stylesheet" href="css/snowball.css?v=20261217s1">
+</head>
+<body class="sb-page sb-host">
+  <canvas id="arena" aria-label="눈싸움 설원 아레나"></canvas>
+
+  <div class="sb-ui no-touch">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="snow">❄️</span>
+        <span>눈싸움 <em>SURVIVAL</em></span>
+      </div>
+      <div class="hud">
+        <div class="hud-chip" id="hud-alive">👥 <b>0</b> 생존</div>
+        <div class="hud-chip" id="hud-time">⏱ 0:00</div>
+        <div class="hud-chip fever hidden" id="hud-fever">🔥 피버 ×2</div>
+        <div class="hud-chip danger hidden" id="hud-sudden">💀 서든데스 ×3</div>
+        <button class="icon-btn js-mute" type="button" title="소리 켜기/끄기">🔊</button>
+        <button class="icon-btn" id="btn-full" type="button" title="전체 화면">⛶</button>
+      </div>
+    </header>
+  </div>
+
+  <div class="kill-feed" id="kill-feed" aria-live="polite"></div>
+  <div class="fever-banner hidden" id="fever-banner">🔥 피버 타임! 공격력 2배</div>
+  <div class="hit-flash" id="hit-flash"></div>
+
+  <!-- ================= 홈 ================= -->
+  <section class="screen dim" id="screen-home">
+    <div class="card">
+      <div>
+        <h1 class="home-title">❄️ 눈싸움 서바이벌</h1>
+        <p class="home-sub">꾹 눌러 눈덩이를 모으고, <b>마지막 1인</b>이 되면 우승!<br>TV에 크게 띄우고 폰으로 참가하면 최대 <b>16명</b>까지 함께 즐겨요.</p>
+      </div>
+
+      <div>
+        <div class="field-label">내 이름</div>
+        <input id="name-input" class="text-input" type="text" maxlength="10" placeholder="이름 (예: 민수)" autocomplete="off">
+      </div>
+
+      <div class="mode-grid">
+        <button class="mode-btn primary" id="btn-practice" type="button">
+          <span class="mb-icon">🤖</span>
+          <span>
+            <span class="mb-title">AI 봇과 바로 연습</span>
+            <span class="mb-desc">친구 없이 혼자서도 OK! 나 1명 + AI 봇</span>
+          </span>
+        </button>
+        <button class="mode-btn" id="btn-create" type="button">
+          <span class="mb-icon">📡</span>
+          <span>
+            <span class="mb-title">실시간 방 만들기</span>
+            <span class="mb-desc">QR·방 코드로 폰 최대 16명 입장</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="card-actions">
+        <span class="field-label">연습 봇 수</span>
+        <div class="seg" id="bot-seg">
+          <button type="button" data-bots="3" class="on">3명</button>
+          <button type="button" data-bots="5">5명</button>
+          <button type="button" data-bots="7">7명</button>
+        </div>
+        <span class="spacer"></span>
+        <span class="note">Space·마우스로도 던질 수 있어요</span>
+      </div>
+
+      <div class="rules">
+        <div class="rule"><b>❄️ 꾹 눌러 모으기</b>짧게 톡 = 작은 눈덩이(1) · 80% 이상 = 👑 왕눈덩이(3 + 넉백)</div>
+        <div class="rule"><b>🎯 타겟 고르기</b>상대 칩을 눌러 저격, 랜덤 모드면 매번 알아서 골라요</div>
+        <div class="rule"><b>🔥 피버 · 🛡 방패</b>15초마다 피버(공격 2배), 방패는 8초마다 1.5초 방어</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 로비 ================= -->
+  <section class="screen dim hidden" id="screen-lobby">
+    <div class="card wide">
+      <div class="lobby-head">
+        <div class="code-box">
+          <div class="code-label">방 코드</div>
+          <div class="code-value" id="lobby-code">----</div>
+        </div>
+        <div class="qr-box" id="lobby-qr"></div>
+        <div class="lobby-info">
+          <div class="lobby-count">참가자 <b id="lobby-count">0</b> / 16</div>
+          <div class="player-chips" id="lobby-players"></div>
+          <p class="note">폰에서 이 페이지의 <b>snowball-play.html</b>을 열고 QR을 찍거나 방 코드를 입력하세요.</p>
+        </div>
+      </div>
+
+      <div class="lobby-actions">
+        <button class="btn ice" id="btn-start" type="button">▶ 경기 시작</button>
+        <button class="btn ghost" id="btn-lobby-bots" type="button">+ AI 봇 3명</button>
+        <label class="toggle"><input type="checkbox" id="chk-host-play" checked> 방장(이 화면)도 참가</label>
+        <span class="spacer"></span>
+        <button class="btn ghost" id="btn-copy-link" type="button">🔗 초대 링크</button>
+        <button class="btn ghost" id="btn-lobby-cancel" type="button">나가기</button>
+      </div>
+
+      <p class="note" id="lobby-status">폰이 입장하면 여기에 바로 나타나요. 혼자면 AI 봇을 채워서 시작해도 돼요!</p>
+    </div>
+  </section>
+
+  <!-- ================= 결과 ================= -->
+  <section class="screen dim hidden" id="screen-result">
+    <div class="card">
+      <div class="result-hero">
+        <div class="winner-badge" id="result-emoji">🏆</div>
+        <div>
+          <div class="result-title"><span id="result-name">우승자</span> 우승!</div>
+          <div class="result-sub" id="result-sub">최후의 생존자</div>
+          <div class="badges" id="result-badges"></div>
+        </div>
+      </div>
+      <ul class="rank-list" id="result-list"></ul>
+      <div class="card-actions">
+        <button class="btn primary big" id="btn-again" type="button">🔁 같은 방에서 한 판 더</button>
+        <button class="btn ghost" id="btn-result-home" type="button">🏠 처음으로</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 하단 조작 ================= -->
+  <footer class="controls hidden" id="controls">
+    <div class="targets" id="targets"></div>
+    <div class="control-main">
+      <button id="btn-shield" class="shield-btn" type="button" title="얼음 방패 (Q)">
+        <span>🛡</span><small>방패</small>
+        <span class="cd hidden">8</span>
+      </button>
+      <button id="btn-charge" class="charge-btn" type="button">
+        <span class="charge-fill" id="charge-fill"></span>
+        <span class="charge-label">❄️ 꾹 눌러 눈덩이 모으기<span class="long">!</span></span>
+        <span class="charge-pct" id="charge-pct">0%</span>
+      </button>
+      <button id="btn-random" class="random-btn on" type="button" title="랜덤 타겟 (R)">
+        <span style="font-size:17px">🎯</span><span>랜덤</span>
+      </button>
+    </div>
+  </footer>
+
+  <div id="countdown" class="countdown hidden"><div class="num">3</div></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/snowball-common.js?v=20261217s1"></script>
+  <script src="js/snowball-sound.js?v=20261217s1"></script>
+  <script src="js/snowball-sim.js?v=20261217s1"></script>
+  <script src="js/snowball-arena.js?v=20261217s1"></script>
+  <script src="js/snowball-net.js?v=20261217s1"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/snowball-host.js?v=20261217s1"></script>
+</body>
+</html>

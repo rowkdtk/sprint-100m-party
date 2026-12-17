@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>❄️ 눈싸움 서바이벌 — 폰 참가</title>
+  <meta name="description" content="눈싸움 서바이벌 폰 참가 화면. 방 코드만 넣으면 바로 입장! 꾹 눌러 눈덩이를 모아 던지세요.">
+  <meta name="theme-color" content="#071528">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <script>window.__sbErr=[];addEventListener('error',function(e){window.__sbErr.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+(e.lineno||0));});addEventListener('unhandledrejection',function(e){window.__sbErr.push('promise: '+((e.reason&&e.reason.message)||e.reason));});</script>
+  <link rel="stylesheet" href="css/snowball.css?v=20261217s1">
+  <link rel="stylesheet" href="css/snowball-play.css?v=20261217s1">
+</head>
+<body class="sb-page sb-phone">
+
+  <!-- ================= 경기 화면 ================= -->
+  <div class="phone hidden" id="phone-app">
+    <header class="p-top">
+      <div class="room-tag">방 <b id="room-tag">----</b></div>
+      <div class="mini-hud">
+        <span class="m" id="mini-alive">👥 0</span>
+        <span class="m" id="mini-time">⏱ 0:00</span>
+        <span class="m fever hidden" id="mini-fever">🔥 ×2</span>
+      </div>
+      <button class="icon-btn js-mute" type="button" title="소리 켜기/끄기">🔊</button>
+    </header>
+
+    <section class="p-arena" id="arena-wrap">
+      <canvas id="arena" aria-label="미니 설원 아레나"></canvas>
+      <div class="arena-top">
+        <span class="tag">생존 <b id="arena-alive">0</b></span>
+        <span class="tag hidden" id="arena-fever">🔥 피버</span>
+      </div>
+      <div class="fever-veil" id="fever-veil"></div>
+      <div class="dead-veil">
+        <span class="big">⛄</span>
+        <span id="dead-text">탈락! 관전 중…</span>
+      </div>
+    </section>
+
+    <section class="p-mid">
+      <div class="my-line">
+        <span class="me-emoji" id="my-emoji">🐰</span>
+        <span class="me-name" id="my-name">나</span>
+        <span class="hp-wrap"><i class="hp-fill" id="my-hp-fill"></i></span>
+        <span class="hp-num" id="my-hp">20/20</span>
+        <span class="kills" id="my-kills">🎯 0</span>
+      </div>
+      <div class="targets" id="targets"></div>
+      <div class="feed" id="feed"></div>
+    </section>
+
+    <footer class="p-bottom">
+      <button id="btn-shield" class="shield-btn" type="button" title="얼음 방패">
+        <span>🛡</span><small>방패</small>
+        <span class="cd hidden">8</span>
+      </button>
+      <button id="btn-charge" class="charge-btn" type="button">
+        <span class="charge-fill" id="charge-fill"></span>
+        <span class="cl">❄️ 꾹 눌러 모으기</span>
+        <span class="cp" id="charge-pct">0%</span>
+      </button>
+      <button id="btn-random" class="random-btn on" type="button" title="랜덤 타겟">
+        <span style="font-size:15px">🎯</span><span>랜덤</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- ================= 홈 ================= -->
+  <section class="p-screen" id="screen-home">
+    <div class="p-inner">
+      <div class="p-hero">
+        <div class="snowline">❄️⛄❄️</div>
+        <h1>눈싸움 서바이벌</h1>
+        <p>꾹 눌러 모으고, 마지막 1인이 되면 우승!</p>
+      </div>
+
+      <div class="p-field">
+        <label for="name-input">내 이름</label>
+        <input id="name-input" class="p-input" type="text" maxlength="10" placeholder="이름 (예: 민수)" autocomplete="off">
+      </div>
+
+      <div class="p-field">
+        <label>캐릭터</label>
+        <div class="char-grid" id="char-grid"></div>
+      </div>
+
+      <button class="p-btn primary" id="btn-solo" type="button">🤖 AI 봇과 혼자 연습</button>
+
+      <div class="p-join">
+        <div class="sep">— 또는 방에 참가 —</div>
+        <div class="code-row">
+          <input id="code-input" class="p-input" type="tel" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리" autocomplete="off">
+          <button class="p-btn ice" id="btn-join" type="button" style="width:auto;padding:12px 18px;">참가</button>
+        </div>
+        <div class="p-error" id="home-error"></div>
+        <p class="wait-sub" style="text-align:center">TV 화면에 뜬 QR을 찍으면 코드 입력 없이 바로 들어가요.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 대기 ================= -->
+  <section class="p-screen hidden" id="screen-wait">
+    <div class="p-inner">
+      <div class="wait-box">
+        <div class="spinner"></div>
+        <div class="wait-code" id="wait-code">----</div>
+        <div class="wait-sub" id="wait-msg">TV 화면이 시작하기를 기다리는 중…<br>준비되면 3·2·1 카운트다운이 떠요!</div>
+        <div class="player-chips" id="wait-players"></div>
+      </div>
+      <button class="p-btn ghost" id="btn-wait-leave" type="button">나가기</button>
+    </div>
+  </section>
+
+  <!-- ================= 결과 ================= -->
+  <section class="p-screen hidden" id="screen-result">
+    <div class="p-inner">
+      <div class="result-hero">
+        <div class="big" id="res-emoji">🏆</div>
+        <h2><span id="res-name">우승자</span> 우승!</h2>
+        <p id="res-sub">최후의 생존자</p>
+      </div>
+      <div class="result-stats" id="res-stats"></div>
+      <div class="player-chips" id="res-badges"></div>
+      <button class="p-btn primary" id="btn-res-again" type="button">🔁 한 판 더</button>
+      <button class="p-btn ghost" id="btn-res-home" type="button">나가기</button>
+    </div>
+  </section>
+
+  <div id="countdown" class="countdown hidden"><div class="num">3</div></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/snowball-common.js?v=20261217s1"></script>
+  <script src="js/snowball-sound.js?v=20261217s1"></script>
+  <script src="js/snowball-sim.js?v=20261217s1"></script>
+  <script src="js/snowball-arena.js?v=20261217s1"></script>
+  <script src="js/snowball-net.js?v=20261217s1"></script>
+  <script src="js/snowball-play.js?v=20261217s1"></script>
+</body>
+</html>
