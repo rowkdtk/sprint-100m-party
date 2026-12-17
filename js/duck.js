@@ -637,7 +637,8 @@
     if (!h) return;
     var dw = Math.max(15, Math.min(74, h * 0.9));
     el.lanes.style.setProperty('--dw', dw.toFixed(1) + 'px');
-    var fs = Math.max(9, Math.min(27, h * 0.3));
+    // 이름 글씨는 레인 높이와 화면 폭 둘 다에 맞춰 키운다 (폰에서 잘리지 않게)
+    var fs = Math.max(8.5, Math.min(27, h * 0.3, window.innerWidth * 0.036));
     el.lanes.style.setProperty('--name-fs', fs.toFixed(1) + 'px');
   }
 
