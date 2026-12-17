@@ -152,6 +152,11 @@
     if (state.unit === 'ms') return 'm/s';
     return 'm/s · kt';
   }
+  function windDiffText(v) {
+    if (v == null) return '—';
+    if (state.unit === 'kt') return ktOf(Math.abs(v)) + ' kt';
+    return num(Math.abs(v), 1) + ' m/s';
+  }
   function windLv(v) {
     if (v == null) return 'wx-dimv';
     if (v < 3) return 'wx-wind-lv-0';
@@ -310,13 +315,25 @@
     return fetchJSON(API + '?' + params.toString());
   }
 
+  function fetchJSONRetry(url, ms, tries) {
+    var left = (tries == null ? 2 : tries);
+    function attempt() {
+      left--;
+      return fetchJSON(url, ms).catch(function (err) {
+        if (left <= 0) throw err;
+        return new Promise(function (res) { setTimeout(res, 900); }).then(attempt);
+      });
+    }
+    return attempt();
+  }
+
   function fetchAir() {
     var params = new URLSearchParams();
     params.set('latitude', state.lat);
     params.set('longitude', state.lon);
     params.set('timezone', 'Asia/Seoul');
     params.set('current', 'pm10,pm2_5,uv_index');
-    return fetchJSON(AIR_URL + '?' + params.toString());
+    return fetchJSONRetry(AIR_URL + '?' + params.toString(), NET_TIMEOUT, 2);
   }
 
   /* ---------------- 30분 SWR 캐시 (좌표 2자리 · 최대 8곳 LRU) ---------------- */
@@ -573,7 +590,7 @@
     }
     if ((m.shearSpd != null && Math.abs(m.shearSpd) >= 5) || (m.shearDir != null && m.shearDir >= 60)) {
       var shearBits = [];
-      if (m.shearSpd != null) shearBits.push('풍속차 ' + num(Math.abs(m.shearSpd), 1) + ' m/s');
+      if (m.shearSpd != null) shearBits.push('풍속차 ' + windDiffText(m.shearSpd));
       if (m.shearDir != null) shearBits.push('풍향차 ' + Math.round(m.shearDir) + '°');
       add('warn', '🌬️', '상공 윈드시어 — 지상 10m ↔ ' + m.aloftLabel + ' ' + shearBits.join(' · ') +
         ' (급상승·하강 시 기체 자세가 흔들릴 수 있습니다).');
@@ -1207,7 +1224,7 @@
     var shearTag = '';
     if (m.shearSpd != null || m.shearDir != null) {
       var bits = [];
-      if (m.shearSpd != null) bits.push('풍속차 ' + num(Math.abs(m.shearSpd), 1) + ' m/s');
+      if (m.shearSpd != null) bits.push('풍속차 ' + windDiffText(m.shearSpd));
       if (m.shearDir != null) bits.push('풍향차 ' + Math.round(m.shearDir) + '°');
       var sheer = (m.shearSpd != null && Math.abs(m.shearSpd) >= 5) || (m.shearDir != null && m.shearDir >= 60);
       shearTag = '<span class="d-tag ' + (sheer ? 'warn' : 'ok') + '">상공 윈드시어 ' + bits.join(' · ') + '</span>';
@@ -1536,14 +1553,15 @@
       var it0 = selectedItem();
       if (it0) renderCards(it0);
     }
-    fetchJSON(KP_URL, NET_TIMEOUT).then(function (arr) {
+    fetchJSONRetry(KP_URL, NET_TIMEOUT, 2).then(function (arr) {
       if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
       var last = arr[arr.length - 1];
       var v = Number(last.Kp);
       if (isNaN(v)) throw new Error('bad kp');
       state.kp = { value: v, timeTag: last.time_tag };
       state.kpAt = Date.now();
-    }).catch(function () {
+    }).catch(function (e) {
+      if (window.__wx) window.__wx.dbg.push('kp: ' + (e && e.name ? e.name : '?') + ' / ' + (e && e.message ? e.message : String(e)));
       state.kp = null;
       state.kpError = true;
       state.kpAt = Date.now();
@@ -2094,7 +2112,7 @@
 
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
-  window.__wx = { errors: [], dbg: [], state: state, version: 'v2.1' };
+  window.__wx = { errors: [], dbg: [], state: state, version: 'v2.4' };
   window.addEventListener('error', function (e) {
     window.__wx.errors.push((e.message || 'resource error') + ' @ ' + (e.filename || ''));
   }, true);
