@@ -65,7 +65,10 @@
     if (w === this.w && h === this.h && this.bg) return;
     this.w = w;
     this.h = h;
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.compact ? 2 : 2);
+    /* 큰 화면(TV)에서도 60fps가 나오 백킹 스토어는 적당히 제한합니다 */
+    var maxBacking = this.compact ? 900 : 1440;
+    this.dpr = Math.min(window.devicePixelRatio || 1, maxBacking / Math.max(w, h * 1.2), 2);
+    this.dpr = Math.max(0.5, this.dpr);
     this.cv.width = Math.round(w * this.dpr);
     this.cv.height = Math.round(h * this.dpr);
     this.buildBackground();
