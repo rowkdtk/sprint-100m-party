@@ -1465,8 +1465,12 @@
     tasks.push(fetchCurrent().then(function (j) { return { kind: 'current', data: j }; }));
     tasks.push(fetchAir().then(function (j) { return { kind: 'air', data: j }; }));
 
-    Promise.all(tasks.map(function (p) {
-      return p.then(function (r) { return r; }).catch(function (e) { return { kind: 'error', error: e }; });
+    Promise.all(tasks.map(function (p, ti) {
+      return p.then(function (r) { return r; }).catch(function (e) {
+        var label = ti < MODELS.length ? MODELS[ti].label : (ti === MODELS.length ? 'current' : 'air');
+        if (window.__wx) window.__wx.dbg.push(label + ': ' + (e && e.name ? e.name : '?') + ' / ' + (e && e.message ? e.message : String(e)));
+        return { kind: 'error', error: e };
+      });
     })).then(function (results) {
       var maps = {}, current = null, air = null, errs = [];
       results.forEach(function (r) {
@@ -2090,7 +2094,7 @@
 
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
-  window.__wx = { errors: [], state: state, version: 'v2.1' };
+  window.__wx = { errors: [], dbg: [], state: state, version: 'v2.1' };
   window.addEventListener('error', function (e) {
     window.__wx.errors.push((e.message || 'resource error') + ' @ ' + (e.filename || ''));
   }, true);
