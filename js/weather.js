@@ -1245,17 +1245,29 @@
 
   /* ---------------- 지역 ---------------- */
 
+  function presetIdFor(lat, lon) {
+    for (var k in PRESETS) {
+      if (!Object.prototype.hasOwnProperty.call(PRESETS, k)) continue;
+      var p = PRESETS[k];
+      if (Math.abs(p.lat - lat) < 0.002 && Math.abs(p.lon - lon) < 0.002) return k;
+    }
+    return null;
+  }
+
   function setLocation(lat, lon, name, locId) {
     state.lat = lat;
     state.lon = lon;
     state.name = name;
-    state.locId = locId || '__custom';
+
+    // 프리셋과 같은 좌표면 프리셋을 고른 것으로 본다(즐겨찾기 칩으로 들어와도 드롭다운이 중복되지 않게).
+    var pid = (locId && PRESETS[locId]) ? locId : presetIdFor(lat, lon);
+    state.locId = pid || '__custom';
 
     var sel = q('loc-select');
     if (sel) {
       var custom = sel.querySelector('option[value="__custom"]');
-      if (locId && sel.querySelector('option[value="' + locId + '"]')) {
-        sel.value = locId;
+      if (pid) {
+        sel.value = pid;
         if (custom) custom.hidden = true;
       } else {
         if (custom) { custom.hidden = false; custom.textContent = name; }
