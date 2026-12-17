@@ -1,11 +1,26 @@
 /* ============================================================
    weather-sw.js — weather.html PWA 서비스 워커
-   앱 껍데기(HTML/CSS/JS/manifest/icons)만 캐시합니다.
-   외부 API(Open-Meteo·RainViewer·NOAA·지도 타일 등)는 절대 가로채지 않습니다.
+   • 캐시 범위: weather.html + 날씨 앱 껍데기(css/weather.css, js/weather.js,
+     weather-manifest.json, icons/wx-*.png)만. 같은 사이트의 다른 게임 페이지는
+     서비스 워커가 관여하지 않습니다.
+   • 외부 API(Open-Meteo·RainViewer·NOAA·지도 타일 등)는 절대 가로채지 않습니다.
    ============================================================ */
 'use strict';
 
-var CACHE = 'wx-shell-v2.2';
+var CACHE = 'wx-shell-v2.5';
+
+function isWeatherUrl(url) {
+  if (url.origin !== self.location.origin) return false;
+  var p = url.pathname;
+  if (p.indexOf('/sprint-100m-party/') !== 0) return false;
+  return /\/weather\.html$/.test(p) ||
+    /\/weather-sw\.js$/.test(p) ||
+    /\/weather-manifest\.json$/.test(p) ||
+    /\/css\/weather\.css$/.test(p) ||
+    /\/js\/weather\.js$/.test(p) ||
+    /\/icons\/wx-\d+\.png$/.test(p);
+}
+
 var SHELL = [
   './weather.html',
   './weather-manifest.json',
@@ -38,15 +53,6 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-function inScope(url) {
-  return url.origin === self.location.origin &&
-    url.pathname.indexOf('/sprint-100m-party/') === 0;
-}
-
-function isShellAsset(url) {
-  return /\.(?:css|js|png|json)$/i.test(url.pathname) && inScope(url);
-}
-
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
@@ -54,10 +60,10 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
 
-  // 외부 출처(API·타일·CDN)는 서비스 워커가 손대지 않고 그대로 네트워크로 통과시킨다.
-  if (!inScope(url)) return;
+  // 날씨 앱 밖(다른 페이지·외부 API·타일·CDN)은 그대로 네트워크로 통과시킨다.
+  if (!isWeatherUrl(url)) return;
 
-  // 문서(HTML)는 네트워크 우선 — 최신본을 보여주고, 끊겼을 때만 캐시로 폴백.
+  // weather.html 문서는 네트워크 우선 — 최신본을 보여주고, 끊겼을 때만 캐시로 폴백.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(function (res) {
@@ -73,10 +79,8 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  if (!isShellAsset(url)) return;
-
   // 정적 자산: 같은 URL 캐시가 있으면 즉시 주고 뒤에서 갱신(stale-while-revalidate).
-  // 단, ?v= 같은 쿼리가 바뀐 새 주소는 캐시에 없으므로 네트워크에서 새 파일을 받는다
+  // ?v= 같은 쿼리가 바뀐 새 주소는 캐시에 없으므로 네트워크에서 새 파일을 받는다
   // (배포 직후 옛 JS/CSS가 계속 나오는 문제 방지). 오프라인일 때만 쿼리를 무시한 캐시로 폴백.
   event.respondWith(
     caches.match(req).then(function (exact) {
