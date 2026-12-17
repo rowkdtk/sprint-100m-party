@@ -618,6 +618,18 @@ em{ font-style:normal; }
 
 /* ---------------- responsive ---------------- */
 
+
+@media (max-width:560px){
+  .wx-tab{ flex-direction:column; gap:3px; padding:8px 6px; font-size:12.5px; line-height:1.2; }
+  .wx-tab .tab-sub{ font-size:9.5px; padding:1px 6px; }
+  .wx-brand-text p{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .verdict-head{ gap:10px; align-items:flex-start; }
+  .verdict-badge{ font-size:34px; }
+  .verdict-level{ font-size:20px; }
+  .verdict-wind{ font-size:11px; padding:5px 8px; }
+  .verdict-wind b{ font-size:11.5px; }
+}
+
 @media (min-width:720px){
   .wx-shell{ padding:20px 20px 48px; gap:16px; }
   .wx-header{ padding:16px 18px; }

@@ -137,6 +137,17 @@
     var p = dateStr.split('-');
     return (+p[1]) + '/' + (+p[2]);
   }
+  function nextDate(dateStr) {
+    var p = dateStr.split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + 1));
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function hourRangeLabel(item) {
+    var endH = (item.hh + 1) % 24;
+    var endDate = item.hh === 23 ? nextDate(item.date) : item.date;
+    return pad2(item.hh) + ':00 ~ ' + (endDate !== item.date ? dateMini(endDate) + ' ' : '') + pad2(endH) + ':00';
+  }
+
   function kstNow() {
     var parts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
@@ -671,7 +682,7 @@
     card.setAttribute('data-level', v.level);
     setText('verdict-badge', verdictEmoji(v.level));
     setText('verdict-level', verdictLabel(v.level));
-    setText('verdict-when', dateShort(item.date) + ' ' + pad2(item.hh) + ':00 ~ ' + pad2((item.hh + 1) % 24) + ':00 · ' +
+    setText('verdict-when', dateShort(item.date) + ' ' + hourRangeLabel(item) + ' · ' +
       (item.merged.isDay ? '주간' : '야간'));
 
     var wEl = q('verdict-wind');
@@ -679,8 +690,9 @@
     if (m.wind == null && m.gustMax == null) {
       wEl.innerHTML = '—';
     } else {
-      wEl.innerHTML = '10m ' + num(m.wind, 1) + ' m/s<span class="kt">' + ktOf(m.wind) + ' kt</span>' +
-        '<b>돌풍 ' + num(m.gustMax, 1) + ' · ' + ktOf(m.gustMax) + ' kt</b>';
+      wEl.innerHTML =
+        '<b>10m ' + num(m.wind, 1) + ' m/s · ' + ktOf(m.wind) + ' kt</b>' +
+        '<b>돌풍 ' + num(m.gustMax, 1) + ' m/s · ' + ktOf(m.gustMax) + ' kt</b>';
     }
 
     var reasonsHtml = '';
@@ -849,7 +861,7 @@
 
     var range = q('drone-range');
     if (range) range.value = String(state.selIdx);
-    setText('drone-sel-time', dateShort(item.date) + ' ' + pad2(item.hh) + ':00 ~ ' + pad2((item.hh + 1) % 24) + ':00');
+    setText('drone-sel-time', dateShort(item.date) + ' ' + hourRangeLabel(item));
 
     var rows = document.querySelectorAll('#tl-list .tl-row');
     Array.prototype.forEach.call(rows, function (r) {
