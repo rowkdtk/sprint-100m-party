@@ -66,7 +66,7 @@
     this.w = w;
     this.h = h;
     /* 큰 화면(TV)에서도 60fps가 나오 백킹 스토어는 적당히 제한합니다 */
-    var maxBacking = this.compact ? 900 : 1440;
+    var maxBacking = this.compact ? 900 : 2000;
     this.dpr = Math.min(window.devicePixelRatio || 1, maxBacking / Math.max(w, h * 1.2), 2);
     this.dpr = Math.max(0.5, this.dpr);
     this.cv.width = Math.round(w * this.dpr);
