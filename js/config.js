@@ -14,5 +14,5 @@
  * 만드는 방법은 README.md를 보세요!
  */
 window.SPRINT_CONFIG = {
-  firebaseDatabaseURL: ""
+  firebaseDatabaseURL: "https://sprint100-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
