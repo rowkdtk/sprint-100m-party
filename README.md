@@ -231,4 +231,35 @@ sprint-100m-party/
 - **지원 브라우저**: 최신 아이폰 사파리 / 안드로이드 크롬 / PC 크롬·엣지·사파리. (카카오톡 인앱 브라우저는 외부 브라우저로 여는 걸 추천)
 - **QR 라이브러리**: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT License, © Kazuhiko Arase) — `js/qrcode.js`에 포함되어 인터넷 없이도 QR이 만들어져요.
 
+
+---
+
+## ❄️ 눈싸움 서바이벌 (2026-12 추가)
+
+모임·송년회·점심 내기용 **눈싸움 서바이벌** 게임이 함께 들어 있어요. 같은 저장소·같은 Firebase를 쓰지만 방은 `rooms/snowball_XXXX`로 완전히 분리되어 100m 달리기와 섞이지 않아요.
+
+- 🖥️ **전광판(방장)**: <https://rowkdtk.github.io/sprint-100m-party/snowball.html>
+- 📱 **폰 참가자**: <https://rowkdtk.github.io/sprint-100m-party/snowball-play.html> (QR·방 코드로 입장, 최대 16명)
+- 🤖 **혼자 연습**: 두 화면 모두에서 AI 봇(3·5·7명)과 바로 플레이
+
+### 게임 규칙
+- **꾹 눌러 눈덩이 모으기**: 누르고 있는 동안 게이지가 차요(1.2초에 100%). 짧게 톡 = 작은 눈덩이(1), 35%↑ = 큰 눈덩이(2), **80%↑ = 👑 왕눈덩이(3 + 넉백·화면 흔들림)**
+- **타겟**: 상대 칩을 눌러 저격하거나 🎯 랜덤 모드로 자동 선택
+- **🔥 피버**: 15초마다 5초간 공격력 2배 · **75초 뒤 서든데스**는 3배
+- **🛡 얼음 방패**: 8초마다 1번, 1.5초간 공격을 한 번 막아요
+- 체력 20, 마지막 1인이 남으면 우승 🏆 (킬왕·생존왕 배지, 폭죽)
+
+### 파일
+| 파일 | 설명 |
+|---|---|
+| `snowball.html` / `snowball-play.html` | 전광판·폰 화면 |
+| `js/snowball-common.js` | 규칙 상수(체력·차지 시간·피버 주기 등)와 자리 배치 |
+| `js/snowball-sim.js` | 게임 규칙 엔진 + AI 봇 |
+| `js/snowball-arena.js` | 설원 아레나 캔버스(60fps rAF, 파티클·팝업) |
+| `js/snowball-sound.js` | Web Audio 합성 효과음 |
+| `js/snowball-net.js` | Firebase Realtime Database REST 동기화(`rooms/snowball_XXXX`) |
+| `js/snowball-host.js` / `js/snowball-play.js` | 화면별 조작·방 진행 |
+
+> 값 바꾸기: `js/snowball-common.js`의 `MAX_HP`, `CHARGE_MS`, `FEVER_PERIOD_MS`, `SHIELD_CD_MS`만 고치면 게임 밸런스가 바뀝니다.
+
 즐거운 모임 되세요! 🍻🏃💨

@@ -999,12 +999,7 @@
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     var glyph = alive ? f.char : '⛄';
-    if (!alive) {
-      c.globalAlpha = 0.2;
-      c.fillStyle = '#8fd8ff';
-      c.beginPath(); c.arc(0, 0, s * 0.55, 0, TAU); c.fill();
-      c.globalAlpha = 0.95;
-    }
+    if (!alive) c.globalAlpha = 0.86;
     this.drawGlyph(c, glyph, s, 0, 0);
     c.restore();
 
