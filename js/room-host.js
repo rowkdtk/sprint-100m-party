@@ -71,13 +71,14 @@
 
   /* ---------- 경기 진행 ---------- */
   RoomHost.prototype.resetPlayersForRound = function () {
-    return Net.getPlayers(this.code).then(function (players) {
+    var self = this;
+    return Net.getPlayers(self.code).then(function (players) {
       var patch = {};
       Object.keys(players || {}).forEach(function (pid) {
         patch[pid] = { taps: 0, progress: 0, done: false };
       });
       if (!Object.keys(patch).length) return {};
-      return Net.resetPlayers(this.code, patch).then(function () { return players; });
+      return Net.resetPlayers(self.code, patch).then(function () { return players; });
     });
   };
 
