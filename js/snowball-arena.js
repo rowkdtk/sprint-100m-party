@@ -200,9 +200,8 @@
     c.beginPath(); c.arc(mx, my, mr * 4.6, 0, TAU); c.fill();
     c.fillStyle = '#f2f8ff';
     c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(195,215,235,0.14)';
-    c.beginPath(); c.arc(mx - mr * 0.3, my - mr * 0.2, mr * 0.22, 0, TAU); c.fill();
-    c.beginPath(); c.arc(mx + mr * 0.28, my + mr * 0.3, mr * 0.16, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(205,225,245,0.10)';
+    c.beginPath(); c.arc(mx - mr * 0.26, my - mr * 0.18, mr * 0.3, 0, TAU); c.fill();
 
     /* 오로라 */
     if (!this.compact) {
