@@ -1002,7 +1002,9 @@ body.is-modal{ overflow:hidden; }
 .wx-modal .wx-suggest{ top:42px; }
 .wx-set-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px dashed var(--line-soft); }
 .wx-set-row:last-of-type{ border-bottom:0; }
-.wx-set-label{ font-size:12.5px; font-weight:700; color:var(--dim); }
+.wx-set-label{ font-size:12.5px; font-weight:700; color:var(--dim); flex:none; }
+.wx-set-row .seg{ flex:none; flex-wrap:nowrap; }
+.wx-set-row .seg button{ flex:0 0 auto; min-width:44px; padding:6px 9px; font-size:11.5px; white-space:nowrap; }
 .wx-set-note{ font-size:10.5px; color:var(--dim-2); line-height:1.55; }
 .wx-modal .wx-btn.tiny{ height:24px; padding:0 8px; font-size:11px; border-radius:99px; }
 .wx-modal .fav-chip .fav-go{ font-size:12px; }

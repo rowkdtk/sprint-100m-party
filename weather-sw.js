@@ -7,7 +7,22 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'wx-shell-v2.5';
+var CACHE = 'wx-shell-v2.6';
+
+/* 데이터·타일·CDN — 이 서비스 워커가 절대 가로채지도, 캐시하지도 않는 호스트.
+   (레이더·타일이 옛 이미지로 고정되거나 API 응답이 캐시되는 사고를 막기 위해 명시한다) */
+var BYPASS_HOSTS = [
+  'api.open-meteo.com',
+  'air-quality-api.open-meteo.com',
+  'geocoding-api.open-meteo.com',
+  'api.rainviewer.com',
+  'tilecache.rainviewer.com',
+  'services.swpc.noaa.gov',
+  'server.arcgisonline.com',
+  'tile.openstreetmap.org',
+  'unpkg.com',
+  'api.bigdatacloud.net'
+];
 
 function isWeatherUrl(url) {
   if (url.origin !== self.location.origin) return false;
@@ -60,7 +75,10 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
 
-  // 날씨 앱 밖(다른 페이지·외부 API·타일·CDN)은 그대로 네트워크로 통과시킨다.
+  // 1) 외부 호스트(기상 API·레이더·지도 타일·CDN)는 무조건 통과 — 캐시 저장도 하지 않는다.
+  if (url.origin !== self.location.origin) return;
+  if (BYPASS_HOSTS.indexOf(url.hostname) >= 0) return;
+  // 2) 날씨 앱 밖(같은 사이트의 다른 게임 페이지 등)도 그대로 통과시킨다.
   if (!isWeatherUrl(url)) return;
 
   // weather.html 문서는 네트워크 우선 — 최신본을 보여주고, 끊겼을 때만 캐시로 폴백.
