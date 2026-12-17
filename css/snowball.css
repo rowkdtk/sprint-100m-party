@@ -99,8 +99,6 @@ body.sb-host #arena {
   padding: 6px 13px;
   font-weight: 800;
   font-size: clamp(11px, 1.4vw, 15px);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -131,8 +129,6 @@ body.sb-host #arena {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   transition: background .15s, transform .1s;
   touch-action: manipulation;
 }
@@ -160,8 +156,6 @@ body.sb-host #arena {
   font-weight: 800;
   color: #e9f4ff;
   animation: killIn .3s ease-out both;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
 }
 .kill-line.fever { border-left-color: var(--gold); }
@@ -514,8 +508,6 @@ body.sb-host #arena {
   font-size: clamp(11px, 1.35vw, 14px);
   white-space: nowrap;
   transition: border-color .12s, background .12s, transform .08s;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .tchip:active { transform: scale(.96); }
 .tchip.sel { border-color: var(--gold); background: rgba(255, 209, 102, .18); box-shadow: 0 0 18px rgba(255, 190, 60, .25); }
