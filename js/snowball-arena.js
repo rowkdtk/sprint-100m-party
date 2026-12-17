@@ -441,8 +441,16 @@
 
   Arena.prototype.sizeOf = function (f) {
     var n = Math.max(1, this.fighters.length);
-    var base = Math.min(this.w, this.h) * (this.compact ? 0.15 : 0.13);
-    base = S.clamp(base, 16, 132);
+    var base;
+    if (this.compact) {
+      base = Math.min(this.w, this.h) * 0.15;
+    } else if (this.h > this.w * 1.2) {
+      /* 세로로 긴 화면(폰 전광판)에서는 캐릭터를 좀 더 크게 */
+      base = Math.min(this.w * 0.2, this.h * 0.1);
+    } else {
+      base = Math.min(this.w, this.h) * 0.13;
+    }
+    base = S.clamp(base, 16, 150);
     var depth = 0.84 + (f.slot ? (f.slot.y - 0.4) : 0.2) * 0.5;
     var countScale = S.clamp(3.3 / Math.sqrt(n), 0.55, 1.1);
     return base * depth * countScale;
