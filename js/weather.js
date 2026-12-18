@@ -740,6 +740,17 @@
     state.kmaKey = key;
     if (!key) { clearKma(); state.kmaLoading = false; return; }
     var lat = state.lat, lon = state.lon;
+    // 기상청 동네예보 격자는 한반도 주변(nx 1~149, ny 1~253)만 제공한다
+    var g = kmaGrid(lat, lon);
+    if (g.nx < 1 || g.nx > 149 || g.ny < 1 || g.ny > 253) {
+      clearKma();
+      state.kmaGrid = g;
+      state.kmaLoading = false;
+      state.kmaError = '국내 지역만 지원';
+      rebuildFromData();
+      renderAll();
+      return;
+    }
     state.kmaLoading = true;
     state.kmaError = null;
     renderKmaObs();
@@ -779,7 +790,8 @@
     el.hidden = false;
     if (state.kmaError && !state.kmaObs && !kmaHasForecast()) {
       el.className = 'now-kma is-error';
-      el.textContent = '🇰🇷 기상청 — ' + state.kmaError + ' · ⚙️ 설정에서 키를 확인하세요';
+      el.textContent = '🇰🇷 기상청 — ' + state.kmaError +
+        ((state.kmaError === '인증키 확인 필요' || state.kmaError === '응답 없음') ? ' · ⚙️ 설정에서 키를 확인하세요' : '');
       return;
     }
     var o = state.kmaObs;
@@ -822,7 +834,11 @@
     var has = !!state.kmaKey;
     if (st) {
       if (!has) { st.textContent = '미등록'; st.className = 'wx-kma-state'; }
-      else if (state.kmaError && !state.kmaObs && !kmaHasForecast()) { st.textContent = '키 확인 필요'; st.className = 'wx-kma-state is-err'; }
+      else if (state.kmaError && !state.kmaObs && !kmaHasForecast()) {
+        var onlyKr = state.kmaError === '국내 지역만 지원';
+        st.textContent = onlyKr ? '국내만 지원' : '키 확인 필요';
+        st.className = 'wx-kma-state' + (onlyKr ? '' : ' is-err');
+      }
       else if (state.kmaLoading && !state.kmaObs && !kmaHasForecast()) { st.textContent = '불러오는 중…'; st.className = 'wx-kma-state'; }
       else { st.textContent = state.kmaError ? '일부만 수신' : '등록됨 ✓ 내 브라우저에만'; st.className = 'wx-kma-state is-on'; }
     }
