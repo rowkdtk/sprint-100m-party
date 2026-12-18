@@ -540,7 +540,12 @@
       '&nx=' + grid.nx + '&ny=' + grid.ny;
   }
 
-  /* data.go.kr은 키 오류를 XML/HTML로 돌려주기도 해서 text로 받아 직접 JSON 파싱한다. */
+  /* data.go.kr은 키 오류를 XML/HTML 본문 또는 403 JSON(OpenAPI_ServiceResponse)으로 돌려주기도 해서
+     text로 받아 직접 판별·JSON 파싱한다. */
+  function kmaErrFlag(text) {
+    return /SERVICE_KEY|DEADLINE_HAS_EXPIRED|UNREGISTERED_IP|UNSIGNED_CALL/i.test(text) ||
+      /returnReasonCode\D{0,6}3[0-3]/.test(text);
+  }
   function fetchKmaJson(url) {
     var ctrl = null, timer = null;
     var opts = { cache: 'no-store' };
@@ -552,16 +557,20 @@
     function done() { if (timer) { clearTimeout(timer); timer = null; } }
     return fetch(url, opts).then(function (res) {
       done();
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.text();
-    }, function (err) { done(); throw err; }).then(function (text) {
-      try { return JSON.parse(text); }
-      catch (e) {
-        var ke = new Error('인증키 확인 필요(JSON 아님)');
-        ke.kmaKeyError = true;
-        throw ke;
-      }
-    });
+      return res.text().then(function (text) {
+        if (!res.ok) {
+          var he = new Error('HTTP ' + res.status);
+          if (kmaErrFlag(text)) { he.kmaKeyError = true; he.message = '인증키 확인 필요(HTTP ' + res.status + ')'; }
+          throw he;
+        }
+        try { return JSON.parse(text); }
+        catch (e) {
+          var ke = new Error('인증키 확인 필요(JSON 아님)');
+          ke.kmaKeyError = true;
+          throw ke;
+        }
+      });
+    }, function (err) { done(); throw err; });
   }
 
   function kmaItems(json) {
@@ -572,7 +581,7 @@
       var msg = String(r.header.resultMsg || '');
       var e = new Error(code + ' ' + msg);
       // 30~33: 인증키 미등록·기간만료·IP·서명 오류 / 03: 데이터 없음
-      if (code === '30' || code === '31' || code === '32' || code === '33' || /SERVICE_KEY|SERVICE ERROR|KEY/i.test(msg)) {
+      if (code === '30' || code === '31' || code === '32' || code === '33' || kmaErrFlag(code + ' ' + msg)) {
         e.kmaKeyError = true;
       }
       throw e;
