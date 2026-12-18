@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>엘리프 진주 청약 보드</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --text: #111827;
+    --text-sub: #6b7280;
+    --border: #e5e7eb;
+    --primary: #2563eb;
+    --primary-bg: #eff6ff;
+    --green: #059669;
+    --green-bg: #ecfdf5;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --tA: #b45309; --tA-bg: #fef3c7; --tA-bd: #f59e0b;
+    --tB: #047857; --tB-bg: #d1fae5; --tB-bd: #10b981;
+    --tC: #6d28d9; --tC-bg: #ede9fe; --tC-bd: #8b5cf6;
+    --tT: #7c4a2d; --tT-bg: #f3e8dc; --tT-bd: #b08968;
+    --radius: 16px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120;
+      --surface: #151e32;
+      --surface-2: #1e293b;
+      --text: #f1f5f9;
+      --text-sub: #94a3b8;
+      --border: #283548;
+      --primary: #60a5fa;
+      --primary-bg: rgba(59, 130, 246, 0.15);
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.15);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --red: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.15);
+      --tA: #fbbf24; --tA-bg: rgba(245, 158, 11, 0.18); --tA-bd: #f59e0b;
+      --tB: #34d399; --tB-bg: rgba(16, 185, 129, 0.18); --tB-bd: #10b981;
+      --tC: #c4b5fd; --tC-bg: rgba(139, 92, 246, 0.22); --tC-bd: #8b5cf6;
+      --tT: #e2b894; --tT-bg: rgba(180, 130, 90, 0.22); --tT-bd: #b08968;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 14px;
+  }
+  .title-area h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .title-area p { margin: 2px 0 0; font-size: 13px; color: var(--text-sub); }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: var(--green-bg); color: var(--green);
+    border: 1px solid rgba(5, 150, 105, 0.25);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  .dday-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (min-width: 720px) { .dday-grid { grid-template-columns: repeat(5, 1fr); } }
+  .dday-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px; box-shadow: var(--shadow);
+  }
+  .dday-card.highlight { border-color: var(--primary); background: linear-gradient(135deg, var(--surface), var(--primary-bg)); }
+  .dday-label { font-size: 12px; color: var(--text-sub); font-weight: 600; }
+  .dday-num { font-size: 20px; font-weight: 800; margin: 2px 0; color: var(--primary); }
+  .dday-card.ok .dday-num { color: var(--green); }
+  .dday-date { font-size: 12px; color: var(--text-sub); }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex: 0 0 auto; border: 1px solid var(--border); background: var(--surface); color: var(--text-sub);
+    padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+  .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 800px) { .grid-2 { grid-template-columns: 1.1fr 0.9fr; align-items: start; } }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  @media (min-width: 800px) { .all-desktop .panel { display: block; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 12px; font-size: 16px; font-weight: 800;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .b-green { background: var(--green-bg); color: var(--green); }
+  .b-amber { background: var(--amber-bg); color: var(--amber); }
+  .b-blue { background: var(--primary-bg); color: var(--primary); }
+  .b-red { background: var(--red-bg); color: var(--red); }
+
+  .timeline { position: relative; padding-left: 20px; margin: 0; list-style: none; }
+  .timeline::before {
+    content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--border);
+  }
+  .tl-item { position: relative; padding-bottom: 16px; }
+  .tl-item:last-child { padding-bottom: 0; }
+  .tl-dot {
+    position: absolute; left: -19px; top: 4px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--surface); border: 3px solid var(--primary);
+  }
+  .tl-item.gate .tl-dot { border-color: var(--green); }
+  .tl-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 700; font-size: 14px; }
+  .tl-date { color: var(--primary); font-weight: 800; }
+  .tl-item.gate .tl-date { color: var(--green); }
+  .tl-desc { margin: 4px 0 0; font-size: 13px; color: var(--text-sub); }
+
+  .qual-list { display: flex; flex-direction: column; gap: 10px; }
+  .qual-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .qual-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .qual-title { font-weight: 700; font-size: 14px; }
+  .qual-desc { font-size: 13px; color: var(--text-sub); margin: 0; }
+
+  .chk-list { display: flex; flex-direction: column; gap: 8px; }
+  .chk-row {
+    display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+    cursor: pointer; user-select: none;
+  }
+  .chk-row input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+  .chk-text { font-size: 13.5px; font-weight: 600; }
+  .chk-sub { display: block; font-size: 12px; color: var(--text-sub); font-weight: 400; margin-top: 2px; }
+  .chk-row.done .chk-text { text-decoration: line-through; color: var(--text-sub); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-sub); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.mine { background: var(--primary-bg); font-weight: 700; }
+  .table-scroll { overflow-x: auto; margin: 0 -4px; }
+  .table-scroll table { min-width: 460px; }
+
+  .type-pick { display: flex; gap: 8px; margin-bottom: 12px; }
+  .pick-btn {
+    flex: 1; padding: 10px 6px; border-radius: 12px; border: 1.5px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 13px;
+    cursor: pointer; font-family: inherit; text-align: center; line-height: 1.35;
+  }
+  .pick-btn small { display: block; font-weight: 500; font-size: 11px; color: var(--text-sub); }
+  .pick-btn.selected { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); }
+  .pick-btn.selected small { color: var(--primary); }
+
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shot {
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2);
+    cursor: zoom-in;
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot-cap { font-size: 12px; font-weight: 700; padding: 6px 8px; }
+  .shot-cap span { display: block; font-weight: 400; color: var(--text-sub); font-size: 11px; }
+
+  #zoom {
+    position: fixed; inset: 0; background: rgba(8, 12, 22, 0.96); z-index: 50;
+    display: none; flex-direction: column; align-items: stretch; justify-content: stretch;
+    padding: calc(8px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  #zoom.on { display: flex; }
+  .zoom-scroll {
+    flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch;
+    display: flex; align-items: center; justify-content: center; padding: 0 10px;
+  }
+  #zoom.big .zoom-scroll { align-items: flex-start; justify-content: flex-start; }
+  #zoom img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; cursor: zoom-in; flex: 0 0 auto; }
+  #zoom.big img { max-width: none; max-height: none; width: 820px; cursor: zoom-out; }
+  #zoom .close {
+    position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 2;
+    width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255,255,255,0.2);
+    color: #fff; font-size: 20px; cursor: pointer;
+  }
+  .zoom-foot {
+    flex: 0 0 auto; text-align: center; color: #e2e8f0; font-size: 12px; line-height: 1.4;
+    padding: 8px 14px 2px; min-height: 30px;
+  }
+  .zoom-foot small { display: block; color: #94a3b8; font-size: 11px; }
+
+  .fin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .fin-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .fin-k { font-size: 12px; color: var(--text-sub); }
+  .fin-v { font-size: 16px; font-weight: 800; margin-top: 2px; }
+  .fin-n { font-size: 11.5px; color: var(--text-sub); margin-top: 2px; }
+  .fin-box.good { border-color: rgba(5,150,105,0.35); }
+  .fin-box.bad { border-color: rgba(220,38,38,0.35); }
+  .fin-box.good .fin-v { color: var(--green); }
+  .fin-box.bad .fin-v { color: var(--red); }
+
+  .opt-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 12px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); margin-bottom: 8px; cursor: pointer; min-height: 44px;
+  }
+  .opt-row input { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+  .opt-name { flex: 1; font-size: 13px; font-weight: 600; }
+  .opt-price { font-size: 12.5px; font-weight: 800; color: var(--primary); white-space: nowrap; }
+
+  textarea {
+    width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 13px; resize: vertical;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .btn-link {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 14px; border-radius: 12px; text-decoration: none; font-size: 13px; font-weight: 700;
+    background: var(--primary); color: #fff; flex: 1 1 200px;
+  }
+  .btn-link.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px; }
+  .info-box { background: var(--surface-2); padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); }
+  .info-box span { display: block; font-size: 11px; color: var(--text-sub); }
+  .info-box strong { font-size: 13px; }
+  .note-small { font-size: 12px; color: var(--text-sub); margin: 10px 0 0; }
+  .note-small strong { color: var(--text); }
+
+  /* ===== 한눈에 보기 ===== */
+  .ov-lead { margin: -6px 0 12px; font-size: 12.5px; color: var(--text-sub); }
+  .ov-quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .ov-q { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; min-width: 0; }
+  .ov-q span { display: block; font-size: 11px; color: var(--text-sub); font-weight: 600; }
+  .ov-q b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; margin-top: 1px; }
+  .ov-q i { display: block; font-style: normal; font-size: 10.5px; color: var(--text-sub); margin-top: 1px; }
+
+  .ov-pt { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .ov-pr {
+    display: grid; grid-template-columns: 40px 38px minmax(0, 1fr) 64px 58px; gap: 4px;
+    align-items: center; padding: 9px 9px; border-top: 1px solid var(--border);
+    font-size: 11px; font-variant-numeric: tabular-nums;
+  }
+  .ov-pr > span { min-width: 0; }
+  .ov-prh { background: var(--surface-2); border-top: 0; font-size: 10px; color: var(--text-sub); font-weight: 700; padding: 7px 9px; line-height: 1.3; }
+  .ov-pr small { display: block; font-size: 9.5px; color: var(--text-sub); font-weight: 500; text-align: right; }
+  .ov-tb { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 5px; border-radius: 7px; border: 1px solid; letter-spacing: -0.01em; }
+  .ov-tb.tA { background: var(--tA-bg); color: var(--tA); border-color: var(--tA-bd); }
+  .ov-tb.tB { background: var(--tB-bg); color: var(--tB); border-color: var(--tB-bd); }
+  .ov-tb.tC { background: var(--tC-bg); color: var(--tC); border-color: var(--tC-bd); }
+  .ov-c { font-weight: 700; }
+  .ov-num { text-align: right; font-weight: 800; white-space: nowrap; }
+  .ov-pr.tA .ov-opt { color: var(--tA); }
+  .ov-pr.tB .ov-opt { color: var(--tB); }
+  .ov-pr.tC .ov-opt { color: var(--tC); }
+  .ov-tot { background: var(--surface-2); font-weight: 800; }
+  .ov-tot .ov-wide { grid-column: 3 / -1; font-weight: 600; color: var(--text-sub); font-size: 10.5px; line-height: 1.35; }
+
+  .ov-t3 { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-top: 10px; background: var(--surface-2); }
+  .ov-t3h { font-size: 12px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+  .ov-t3h span { font-weight: 600; font-size: 10.5px; color: var(--text-sub); }
+  .ov-t3g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .ov-t3c { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 4px; text-align: center; min-width: 0; }
+  .ov-t3c b { display: block; font-size: 12px; color: var(--tT); }
+  .ov-t3c small { display: block; font-size: 10px; color: var(--text-sub); }
+  .ov-t3c strong { display: block; font-size: 11.5px; margin-top: 2px; white-space: nowrap; }
+  .ov-t3c i { display: block; font-style: normal; font-size: 9.5px; color: var(--text-sub); margin-top: 1px; }
+
+  .ov-pay { margin-top: 12px; }
+  .ov-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; gap: 2px; }
+  .ov-bar i { display: block; height: 100%; }
+  .ov-bar .b10 { width: 10%; background: var(--amber); }
+  .ov-bar .b60 { width: 60%; background: var(--primary); }
+  .ov-bar .b30 { width: 30%; background: var(--green); }
+  .ov-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; font-weight: 700; margin-top: 6px; }
+  .ov-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .ov-leg .l10 { background: var(--amber); }
+  .ov-leg .l60 { background: var(--primary); }
+  .ov-leg .l30 { background: var(--green); }
+  .ov-plist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ov-plist li { font-size: 11.5px; color: var(--text-sub); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; line-height: 1.45; }
+  .ov-plist li b { color: var(--text); }
+
+  .ov-ttabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .ov-tt {
+    min-height: 44px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2);
+    color: var(--text-sub); font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer;
+  }
+  .ov-tt.tA.active { border-color: var(--tA-bd); background: var(--tA-bg); color: var(--tA); }
+  .ov-tt.tB.active { border-color: var(--tB-bd); background: var(--tB-bg); color: var(--tB); }
+  .ov-tt.tC.active { border-color: var(--tC-bd); background: var(--tC-bg); color: var(--tC); }
+  .tc { --tc: var(--tA); --tc-bg: var(--tA-bg); --tc-bd: var(--tA-bd); }
+  .tc.tB { --tc: var(--tB); --tc-bg: var(--tB-bg); --tc-bd: var(--tB-bd); }
+  .tc.tC { --tc: var(--tC); --tc-bg: var(--tC-bg); --tc-bd: var(--tC-bd); }
+  .tc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tc-badge { background: var(--tc-bg); color: var(--tc); border: 1px solid var(--tc-bd); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 800; }
+  .tc-kind { font-size: 14px; font-weight: 800; }
+  .tc-meta { font-size: 11.5px; color: var(--text-sub); margin-top: 5px; }
+  .tc-meta b { color: var(--text); }
+  .tc-stats { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .tc-stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--border); }
+  .tc-stats > div:first-child { border-top: 0; }
+  .tc-stats span { font-size: 11px; color: var(--text-sub); font-weight: 600; flex: 0 0 auto; }
+  .tc-stats b { font-size: 12.5px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .tc-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; align-items: start; }
+  .tc-shot { margin: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+  .tc-shot img { display: block; width: 100%; height: auto; background: #fff; }
+  .tc-shot figcaption { padding: 6px 8px; font-size: 11.5px; font-weight: 800; }
+  .tc-shot figcaption small { display: block; font-size: 10px; color: var(--text-sub); font-weight: 500; line-height: 1.3; }
+  .tc-feats { margin: 10px 0 0; padding: 0 0 0 16px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.5; }
+  .tc-feats li::marker { color: var(--tc); font-weight: 800; }
+  .tc-line { margin-top: 10px; background: var(--tc-bg); border: 1px solid var(--tc-bd); border-radius: 10px; padding: 8px 10px; font-size: 11.5px; }
+  .tc-line span { display: block; font-size: 10px; font-weight: 800; color: var(--tc); margin-bottom: 1px; }
+  .tc-line b { font-weight: 800; }
+
+  .ov-warn { background: var(--red-bg); border: 1px solid rgba(220, 38, 38, 0.3); border-radius: 12px; padding: 9px 11px; margin-bottom: 8px; }
+  .ov-warn b { display: block; font-size: 12.5px; color: var(--red); }
+  .ov-warn p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.45; }
+  .ov-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .ov-dc { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px; display: flex; flex-direction: column; min-width: 0; }
+  .ov-dc .ar { font-size: 13px; line-height: 1; color: var(--primary); font-weight: 800; }
+  .ov-dc b { font-size: 12px; margin-top: 2px; }
+  .ov-dc small { font-size: 10px; color: var(--text-sub); line-height: 1.35; margin-top: 1px; }
+  .ov-fig { margin: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+  .ov-fig img { display: block; width: 100%; height: auto; }
+  .ov-fig figcaption { padding: 7px 10px; font-size: 11.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ov-fig figcaption::after { content: "🔍 크게"; font-weight: 700; color: var(--primary); white-space: nowrap; font-size: 11px; }
+  .ov-fig-tall img { background: #fff; }
+  .ov-find { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ov-find li { font-size: 11.5px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; }
+  .ov-find li span { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--primary-bg); color: var(--primary); margin-right: 4px; white-space: nowrap; }
+  .ov-find li span.fA { background: var(--tA-bg); color: var(--tA); }
+  .ov-find li span.fB { background: var(--tB-bg); color: var(--tB); }
+  .ov-find li span.fC { background: var(--tC-bg); color: var(--tC); }
+  .ov-legend { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .lg { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); }
+  .lgA { background: var(--tA-bg); color: var(--tA); border-color: var(--tA-bd); }
+  .lgB { background: var(--tB-bg); color: var(--tB); border-color: var(--tB-bd); }
+  .lgC { background: var(--tC-bg); color: var(--tC); border-color: var(--tC-bd); }
+  .lgT { background: var(--tT-bg); color: var(--tT); border-color: var(--tT-bd); }
+  .lgX { background: var(--surface-2); color: var(--text-sub); }
+  .ov-terrace { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .ov-th { background: var(--tT-bg); color: var(--tT); padding: 8px 10px; font-size: 12px; font-weight: 800; }
+  .ov-trow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--border); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .ov-trow b { font-weight: 800; }
+  .ov-tg { font-style: normal; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: var(--tT-bg); color: var(--tT); white-space: nowrap; }
+  .ov-trow strong { font-weight: 800; white-space: nowrap; }
+  .ov-trow em { font-style: normal; font-size: 10px; color: var(--text-sub); white-space: nowrap; }
+  .ov-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ov-chips span { font-size: 11.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; }
+  @media (min-width: 720px) {
+    .ov-quick { grid-template-columns: repeat(4, 1fr); }
+    .ov-pr { font-size: 12px; }
+  }
+
+  /* ===== ☀️ 일조량 시뮬레이션 ===== */
+  .sun-sel {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 10px; margin-bottom: 10px;
+  }
+  .sun-sel span { font-size: 11.5px; font-weight: 800; color: var(--text-sub); flex: 0 0 auto; }
+  .sun-sel select {
+    flex: 1 1 auto; min-width: 0; min-height: 40px; font-family: inherit; font-size: 12.5px; font-weight: 700;
+    padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+  }
+  .sun-stage { border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+  .sun-stage svg { display: block; width: 100%; height: auto; }
+  .sun-ctext { font-family: Pretendard, sans-serif; font-size: 11px; font-weight: 800; fill: var(--text-sub); }
+  .sun-htext { font-family: Pretendard, sans-serif; font-size: 8.5px; font-weight: 700; fill: var(--text-sub); }
+  .sun-rtext { font-family: Pretendard, sans-serif; font-size: 8.8px; font-weight: 800; fill: var(--text); pointer-events: none; }
+  .sun-readout { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .sun-time { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .sun-pos { font-size: 11.5px; color: var(--text-sub); text-align: right; line-height: 1.4; }
+  .sun-pos b { color: var(--text); }
+  .sun-ctrl { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
+  .sun-rwrap { flex: 1 1 auto; min-width: 0; }
+  .sun-range { width: 100%; height: 34px; margin: 0; accent-color: #f59e0b; touch-action: pan-y; }
+  .sun-scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-sub); margin-top: 0; padding: 0 2px; font-variant-numeric: tabular-nums; }
+  .sun-btn {
+    flex: 0 0 auto; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--tA-bd);
+    background: var(--tA-bg); color: var(--tA); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .sun-btn:active { transform: scale(0.97); }
+  .sun-now { margin-top: 10px; font-size: 12px; line-height: 1.45; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
+  .sun-now b { font-weight: 800; }
+  .sun-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .sun-room {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2); font-size: 11.5px; min-width: 0;
+  }
+  .sun-room i { width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; flex: 0 0 auto; }
+  .sun-room b { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sun-room span { color: var(--text-sub); font-size: 10.5px; white-space: nowrap; margin-left: auto; }
+  .sun-room.on { border-color: var(--tA-bd); background: var(--tA-bg); }
+  .sun-room.on i { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28); }
+  .sun-win { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .sun-wrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--border); font-size: 11.5px; }
+  .sun-wrow:first-child { border-top: 0; }
+  .sun-wrow span { color: var(--text-sub); font-weight: 600; }
+  .sun-wrow b { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-area">
+      <h1>🏢 엘리프 진주 청약 보드</h1>
+      <p>판문지구 2블록 · 588세대 · 84B / 84C 비교 · 공고문 확정치 반영</p>
+    </div>
+    <div class="status-pill"><span class="dot"></span> 2026.12.18 입주자모집공고 확정</div>
+  </header>
+
+  <section class="dday-grid" id="ddayGrid"></section>
+
+  <nav class="tabs" id="tabNav">
+    <button class="tab-btn active" data-tab="overview">👁️ 한눈에 보기</button>
+    <button class="tab-btn" data-tab="timeline">📅 타임테이블</button>
+    <button class="tab-btn" data-tab="qual">✅ 자격·체크</button>
+    <button class="tab-btn" data-tab="types">🏠 타입·평면도</button>
+    <button class="tab-btn" data-tab="finance">💰 분양가·자금</button>
+    <button class="tab-btn" data-tab="memo">🗒️ 메모</button>
+  </nav>
+
+  <div class="grid-2">
+    <div>
+      <!-- 한눈에 보기 -->
+      <section class="panel active" data-panel="overview">
+        <div class="card">
+          <h2>👁️ 한눈에 보기 <span class="badge b-blue">공고문 확정치</span></h2>
+          <p class="ov-lead">공고문 72쪽을 표·카드·그림으로 압축했어요. 가격 → 타입 → 배치 → 일조 순으로 내려가며 보세요.</p>
+          <div class="ov-quick">
+            <div class="ov-q"><span>총 세대</span><b>588세대</b><i>6개동 · 지상 17~25층</i></div>
+            <div class="ov-q"><span>최저 분양가</span><b>4억 8,200만</b><i>84B 1층</i></div>
+            <div class="ov-q"><span>최고 분양가</span><b>5억 5,800만</b><i>84C 20~25층</i></div>
+            <div class="ov-q"><span>입주 예정</span><b>2029년 11월</b><i>확장비 전 타입 1,740만</i></div>
+          </div>
+        </div>
+
+        <!-- ① 분양가 & 세대수 -->
+        <div class="card">
+          <h2>① 분양가 &amp; 세대수 한눈에 <span class="badge b-amber">10~14층 기준</span></h2>
+          <div class="ov-pt" role="table" aria-label="타입별 세대수와 분양가">
+            <div class="ov-pr ov-prh" role="row">
+              <span>타입</span><span>세대</span><span>분양가 (1층~최고층)</span><span>10~14층<br>+확장비</span><span>풀옵션<br>최대</span>
+            </div>
+            <div class="ov-pr tA" role="row">
+              <span><b class="ov-tb tA">84A</b></span>
+              <span class="ov-c">196</span>
+              <span class="ov-c">4억 9,400만 ~ 5억 5,200만</span>
+              <span class="ov-num">5억 5,240만</span>
+              <span class="ov-num ov-opt">+5,125만<small>합 6억 365만</small></span>
+            </div>
+            <div class="ov-pr tB" role="row">
+              <span><b class="ov-tb tB">84B</b></span>
+              <span class="ov-c">257</span>
+              <span class="ov-c">4억 8,200만 ~ 5억 3,600만</span>
+              <span class="ov-num">5억 3,740만</span>
+              <span class="ov-num ov-opt">+4,820만<small>합 5억 8,560만</small></span>
+            </div>
+            <div class="ov-pr tC" role="row">
+              <span><b class="ov-tb tC">84C</b></span>
+              <span class="ov-c">130</span>
+              <span class="ov-c">4억 9,900만 ~ 5억 5,800만</span>
+              <span class="ov-num">5억 5,840만</span>
+              <span class="ov-num ov-opt">+5,340만<small>합 6억 1,180만</small></span>
+            </div>
+            <div class="ov-pr ov-tot" role="row">
+              <span>합계</span><span class="ov-c">588</span>
+              <span class="ov-wide">특공 315 · 일반 273 (아래 테라스 3종 5세대 포함)</span>
+            </div>
+          </div>
+
+          <div class="ov-t3">
+            <div class="ov-t3h">1층 테라스 3종 <span>5세대 · 전부 일반공급 100% 추첨</span></div>
+            <div class="ov-t3g">
+              <div class="ov-t3c"><b>93T</b><small>2세대</small><strong>5억 3,200만</strong><i>+확장 5억 4,940만</i></div>
+              <div class="ov-t3c"><b>98AT</b><small>2세대</small><strong>5억 5,700만</strong><i>+확장 5억 7,440만</i></div>
+              <div class="ov-t3c"><b>98BT</b><small>1세대</small><strong>5억 6,300만</strong><i>+확장 5억 8,040만</i></div>
+            </div>
+          </div>
+
+          <div class="ov-pay">
+            <div class="ov-bar" aria-hidden="true"><i class="b10"></i><i class="b60"></i><i class="b30"></i></div>
+            <div class="ov-leg"><span><i class="l10"></i>계약금 10%</span><span><i class="l60"></i>중도금 60%</span><span><i class="l30"></i>잔금 30%</span></div>
+            <ul class="ov-plist">
+              <li><b>계약금 10%</b> — 계약 시 2,000만 + 계약 후 30일 내 잔액 (예: 84B 최고가 5,360만 → 2,000 + 3,360)</li>
+              <li><b>중도금 60%</b> — 6회 분납(2027.05 ~ 2029.03) · 이자후불제</li>
+              <li><b>잔금 30%</b> — 입주 지정일(2029년 11월 예정)</li>
+              <li><b>발코니 확장 1,740만</b> — 전 타입 동일 · 계약 시 174만 + 입주 시 1,566만 (공급가 별도)</li>
+            </ul>
+          </div>
+          <p class="note-small">※ 10~14층 합계 = 공급가 + 확장비 1,740만(유상옵션 미포함). 풀옵션 최대 = 공고문 46~48쪽 유상옵션 중 같은 항목 택1 규칙을 지킨 최고 조합 합계(확장비 별도 · VAT 포함)로, 릴스에 있던 84A 5,125만·84B 4,820만·84C 5,340만과 일치합니다. 취득세·등기비는 전부 별도.</p>
+        </div>
+
+        <!-- ② 타입별 평면도 & 특징 -->
+        <div class="card">
+          <h2>② 타입별 평면도 &amp; 특징 <span class="badge b-blue">탭해서 전환</span></h2>
+          <div class="ov-ttabs" role="tablist" aria-label="타입 선택">
+            <button class="ov-tt tA" data-ovtype="84A" role="tab">🟠 84A</button>
+            <button class="ov-tt tB" data-ovtype="84B" role="tab">🟢 84B</button>
+            <button class="ov-tt tC" data-ovtype="84C" role="tab">🟣 84C</button>
+          </div>
+          <div id="ovTypeBody"></div>
+          <p class="note-small">※ 평면도는 공식 홈페이지 세대안내 이미지(2026-12-16자). 왼쪽이 기본형, 오른쪽이 유상옵션 특화를 적용한 예시예요. 탭하면 크게 볼 수 있어요.</p>
+        </div>
+
+        <!-- ③ 단지배치도 -->
+        <div class="card">
+          <h2>③ 단지배치도 <span class="badge b-red">북쪽이 왼쪽!</span></h2>
+          <div class="ov-warn">
+            <b>⚠️ 이 그림은 지도가 90° 돌아가 있어요</b>
+            <p>왼쪽 위 나침반의 <b>N이 왼쪽</b>을 가리켜요. 그림을 시계방향으로 90° 돌리면 익숙한 지도(북쪽 위)가 돼요.</p>
+          </div>
+          <div class="ov-dir">
+            <div class="ov-dc"><span class="ar">⬅</span><b>왼쪽 = 북</b><small>주출입구 · 20m 도로 · 1BL 단지</small></div>
+            <div class="ov-dc"><span class="ar">⬆</span><b>위 = 동</b><small>12m 도로 · 부출입구 · 평거초</small></div>
+            <div class="ov-dc"><span class="ar">⬇</span><b>아래 = 서</b><small>판문천 (하천변)</small></div>
+            <div class="ov-dc"><span class="ar">➡</span><b>오른쪽 = 남</b><small>소공원 · 105동</small></div>
+          </div>
+          <figure class="ov-fig" onclick="openZoom('assets/siteplan.jpg','단지배치도 · 북쪽이 왼쪽')">
+            <img src="assets/siteplan.jpg" alt="엘리프 진주 단지배치도" loading="lazy">
+            <figcaption>단지배치도 (101~106동)</figcaption>
+          </figure>
+          <ul class="ov-find">
+            <li><span>줄 배치</span> 아래 줄 = 101·106·105동(판문천변) / 위 줄 = 102·103·104동(12m 도로변)</li>
+            <li><span class="fC">84C 🟣</span> 각 동에서 위쪽으로 길게 뻗은 1호 라인 — <b>남향~남동향</b>. 101동 4호만 <b>서향</b>인 별도 판상부</li>
+            <li><span class="fB">84B 🟢</span> 45° 꺾인 날개 2·3호 라인 — <b>서남향 3Bay 타워</b></li>
+            <li><span class="fA">84A 🟠</span> 4·5호 판상부 — <b>서향~서남향</b> (105동만 건물이 45° 회전해 서남향)</li>
+            <li><span>주요 시설</span> 왼쪽 위 근린생활시설·시크릿가든(102동) / 가운데 어린이집·유아놀이터 / 오른쪽 경로당·텃밭·어린이놀이터·아름광장(105동 쪽)</li>
+          </ul>
+          <p class="note-small">※ 공고문에 세대별 향 표기는 없어요. 위 방위는 공식 배치도 나침반(N=왼쪽 → 위=동·오른쪽=남·아래=서) 기준으로 읽은 추정치로, <b>84A 4·5호=서향~서남향 / 84B 2·3호=서남향 3Bay 타워 / 84C 1호=남향~남동향(101동 4호만 서향)</b>입니다. 견본주택 배치모형에서 실제 향을 꼭 확인하세요.</p>
+        </div>
+
+        <!-- ④ 동·호수 배치도 & 테라스 -->
+        <div class="card">
+          <h2>④ 동·호수 배치도 &amp; 1층 테라스 <span class="badge b-blue">탭하면 크게</span></h2>
+          <div class="ov-legend">
+            <span class="lg lgC">84C</span><span class="lg lgB">84B</span><span class="lg lgA">84A</span><span class="lg lgT">93T·98AT·98BT</span><span class="lg lgX">✕ 호 없음</span>
+          </div>
+          <figure class="ov-fig ov-fig-tall" onclick="openZoom('assets/dongho.jpg','동·호수 배치도')">
+            <img src="assets/dongho.jpg" alt="엘리프 진주 동·호수 배치도" loading="lazy">
+            <figcaption>동·호수 배치도 (101~106동)</figcaption>
+          </figure>
+          <div class="ov-terrace">
+            <div class="ov-th">🏡 1층 테라스 세대 — 딱 5세대</div>
+            <div class="ov-trow"><span>101동 <b>102·103호</b></span><i class="ov-tg">93T</i><strong>5억 3,200만</strong><em>2세대</em></div>
+            <div class="ov-trow"><span>101동 <b>104호</b></span><i class="ov-tg">98BT</i><strong>5억 6,300만</strong><em>1세대</em></div>
+            <div class="ov-trow"><span>105동 <b>103호</b></span><i class="ov-tg">98AT</i><strong>5억 5,700만</strong><em>1세대</em></div>
+            <div class="ov-trow"><span>106동 <b>104호</b></span><i class="ov-tg">98AT</i><strong>5억 5,700만</strong><em>1세대</em></div>
+          </div>
+          <p class="note-small">※ 모두 1층 · 확장비 1,740만 별도 · <b>전용 85㎡ 초과라 가점 없이 100% 추첨</b>이에요. 공고문 66쪽: 3면이 외기에 노출돼 냉·난방 부하·결로, 보행자·차량 소음, 외부 시선 간섭이 생길 수 있다고 명시.<br>※ 동·호수는 타입별 <b>무작위 추첨 배정</b>(공고문 2쪽)이라 원하는 동·호를 고를 수 없어요.</p>
+        </div>
+
+        <!-- ⑤ 커뮤니티 -->
+        <div class="card">
+          <h2>⑤ 커뮤니티·부대복리 <span class="badge b-green">공고문 54쪽</span></h2>
+          <div class="ov-chips">
+            <span>피트니스</span><span>GX룸</span><span>골프연습장</span><span>작은도서관</span><span>다함께돌봄센터</span><span>어린이집</span><span>경로당</span><span>어린이놀이터 2개소</span><span>유아놀이터 1개소</span><span>주민운동시설</span><span>관리사무소·경비실</span>
+          </div>
+          <p class="note-small">※ 공고문 원문 목록 기준. 인스타 카드뉴스에 있던 '스크린골프 1·2 · 퍼팅그린 · 독서실 · 탈의실'은 공고문 목록에 없는 항목이라 넣지 않았어요(확인 안 됨).</p>
+        </div>
+
+        <!-- ⑥ 일조량 시뮬레이션 -->
+        <div class="card" id="sunCard">
+          <h2>⑥ ☀️ 일조량 시뮬레이션 <span class="badge b-amber">참고용</span></h2>
+          <p class="ov-lead" style="margin-top:0">배치도 방위(위=동·오른쪽=남·아래=서·왼쪽=북)를 그대로 반영해 해가 동 → 남 → 서로 움직이는 동안 창에 해가 드는 모습을 보여줘요.</p>
+          <label class="sun-sel">
+            <span>동·타입</span>
+            <select id="sunUnit" aria-label="동·타입 선택"></select>
+          </label>
+          <div class="sun-stage"><svg id="sunSvg" viewBox="0 0 360 320" role="img" aria-label="일조량 시뮬레이션 그림"></svg></div>
+          <div class="sun-readout">
+            <div class="sun-time" id="sunTime">13:00</div>
+            <div class="sun-pos" id="sunPos"></div>
+          </div>
+          <div class="sun-ctrl">
+            <div class="sun-rwrap">
+              <input class="sun-range" id="sunRange" type="range" min="420" max="1080" step="5" value="780" aria-label="시간">
+              <div class="sun-scale"><span>07:00</span><span>12:00</span><span>15:00</span><span>18:00</span></div>
+            </div>
+            <button class="sun-btn" id="sunPlay" type="button">▶ 하루 재생</button>
+          </div>
+          <div class="sun-now" id="sunNow"></div>
+          <div class="sun-rooms" id="sunRooms"></div>
+          <div class="sun-win" id="sunWin"></div>
+          <p class="note-small">※ <b>참고용 시뮬레이션</b>이에요. 공고문에 향 표기가 없어 창 방향은 공식 배치도 방위계(북=왼쪽 → 위=동·오른쪽=남·아래=서) 기준으로 읽은 추정값이에요 — 84A 서향~서남향 · 84B 서남향 · 84C 1호 남향~남동향(101동 4호만 서향). 실제 일조는 층수·동간 거리·앞동·발코니 확장 여부에 따라 달라집니다(견본주택 배치모형에서 확인). 해 움직임·일출/일몰은 12월 18일 진주(35.17°N) 기준 계산값(일출 약 07:31 · 일몰 약 17:13)이며, 직사광은 해가 창 정면 ±85° 안에 있을 때로 단순화했어요.</p>
+        </div>
+      </section>
+
+      <!-- 타임테이블 -->
+      <section class="panel" data-panel="timeline">
+        <div class="card">
+          <h2>📅 확정 청약 일정 <span class="badge b-green">공고문 원문</span></h2>
+          <ul class="timeline">
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2026.12.18 (금)</span> <span class="badge b-green">공고 확정</span></div>
+              <p class="tl-desc">입주자모집공고 · 견본주택(신안동 24-2) 개관. 분양가·평면도 공개 완료.</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2026.12.28 (월)</span> <span class="badge b-blue">특별공급</span></div>
+              <p class="tl-desc">특별공급 접수. 나는 대상 아님(단독세대) — 이날 저녁 공개되는 타입별 경쟁률을 보고 1순위 타입을 정한다.</p>
+            </li>
+            <li class="tl-item gate">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2026.12.29 (화)</span> <span class="badge b-green">내 접수일</span></div>
+              <p class="tl-desc">일반공급 <strong>1순위</strong> 청약홈 접수 (09:00~17:30). 접수 중엔 실시간 경쟁률이 안 보이고, 17:30 마감 후 저녁에 일괄 공개.</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2026.12.30 (수)</span></div>
+              <p class="tl-desc">일반공급 2순위 접수. 1순위 신청자가 일반공급 세대수의 600%를 넘으면 2순위는 선정 대상에서 제외될 수 있음.</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2027.01.06 (수)</span> <span class="badge b-amber">발표</span></div>
+              <p class="tl-desc">당첨자 발표 (청약홈). 예비입주자 순번도 함께 발표.</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2027.01.09 (토) ~ 01.16 (토)</span></div>
+              <p class="tl-desc">당첨자 서류접수 (주민등록초본·가족관계증명서·무주택·소득 증빙).</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2027.01.18 (월) ~ 01.20 (수)</span> <span class="badge b-red">현금 관문</span></div>
+              <p class="tl-desc">정당계약. <strong>계약금 10% 중 2,000만 원</strong> + 발코니 확장 계약금 174만 원을 계약 시 납부, <strong>계약금 잔액은 계약 후 30일 이내</strong>.</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2027.05 ~ 2029.03 (6회)</span></div>
+              <p class="tl-desc">중도금 60% 6회 분납(2027-05-17 · 09-15 · 2028-02-15 · 07-17 · 11-15 · 2029-03-15), 이자후불제.</p>
+            </li>
+            <li class="tl-item">
+              <span class="tl-dot"></span>
+              <div class="tl-head"><span class="tl-date">2029.11 (예정)</span></div>
+              <p class="tl-desc">입주예정 (공고문 표기 '2029년 11월 예정'). 잔금 30% + 발코니 확장 잔액 1,566만 원.</p>
+            </li>
+          </ul>
+          <p class="note-small">※ 일정·금액 모두 공고문 원문 기준. 중도금 납부일은 공정에 따라 변동될 수 있음(공고문 명시).</p>
+        </div>
+
+        <div class="card">
+          <h2>🏗️ 단지 기본 정보</h2>
+          <div class="info-grid">
+            <div class="info-box"><span>위치</span><strong>진주시 판문동 242-1</strong></div>
+            <div class="info-box"><span>규모</span><strong>588세대 · 6개동 (B2~25F)</strong></div>
+            <div class="info-box"><span>전용면적</span><strong>84.9773A / 84.9077B / 84.9584C</strong></div>
+            <div class="info-box"><span>주차</span><strong>세대당 1.65대</strong></div>
+            <div class="info-box"><span>시행 / 시공</span><strong>대경종합건설 / KR산업</strong></div>
+            <div class="info-box"><span>입주예정</span><strong>2029년 11월</strong></div>
+            <div class="info-box"><span>규제</span><strong>비규제 · 전매제한 없음</strong></div>
+            <div class="info-box"><span>분양문의</span><strong>055-748-3331</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 타입 및 평면도 -->
+      <section class="panel" data-panel="types">
+        <div class="card">
+          <h2>🏠 내가 노리는 타입</h2>
+          <div class="type-pick">
+            <button class="pick-btn" data-type="84B" onclick="pickType('84B')">84B<br><small>257세대 · 일반 118</small></button>
+            <button class="pick-btn" data-type="84C" onclick="pickType('84C')">84C<br><small>130세대 · 일반 59</small></button>
+            <button class="pick-btn" data-type="84A" onclick="pickType('84A')">84A<br><small>196세대 · 일반 91</small></button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>타입</th><th class="num">세대</th><th class="num">특공/일반</th><th class="num">최고가</th><th>구조·향</th></tr>
+              </thead>
+              <tbody>
+                <tr id="row84A"><td>84A</td><td class="num">196</td><td class="num">105 / 91</td><td class="num">5.52억</td><td>4Bay 판상형 · <strong>서향~서남향</strong></td></tr>
+                <tr id="row84B"><td>84B</td><td class="num">257</td><td class="num">139 / 118</td><td class="num">5.36억</td><td>3Bay 타워형 · <strong>서남향</strong>(45° 꺾인 날개)</td></tr>
+                <tr id="row84C"><td>84C</td><td class="num">130</td><td class="num">71 / 59</td><td class="num">5.58억</td><td>4Bay 판상형 · <strong>남향~남동향</strong>(101동 4호만 서향)</td></tr>
+                <tr><td>93T·98T</td><td class="num">5</td><td class="num">- / 5</td><td class="num">5.32~5.63억</td><td>1층뿐 · 100% 추첨</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note-small">※ 공고문에는 향 표기가 없어요. 공식 단지배치도 나침반이 <strong>북쪽=왼쪽</strong>(위=동·오른쪽=남·아래=서)이라 이 기준으로 읽으면 — 84A 4·5호 <strong>서향~서남향</strong>, 84B 2·3호 <strong>서남향</strong> 3Bay 타워, 84C 1호 <strong>남향~남동향</strong>(101동 4호만 서향) — '한눈에 보기' ③·⑥(일조 시뮬레이션)과 같은 값이며, 견본주택 배치모형에서 한 번 더 확인하세요.<br>★ <strong>동·호수는 당첨 후 무작위 추첨 배정</strong>(공고문: 특별·일반 구분 없이 주택형별 랜덤) → 타입만 고를 수 있고 어느 동·호가 걸릴지는 알 수 없음. 84C를 써도 101동 4호가 나온다는 보장은 없음.</p>
+        </div>
+
+        <div class="card">
+          <h2>📐 공식 평면도 <span class="badge b-blue">탭하면 크게</span></h2>
+          <div class="gallery" id="gallery"></div>
+          <p class="note-small">※ 공식 홈페이지 '세대정보' 원본(2026-12-16자 도면). 모두 <strong>발코니 확장형</strong> 기준이며, '옵션형'은 알파룸을 주방팬트리·보조주방으로 바꾼 도면.</p>
+        </div>
+
+        <div class="card">
+          <h2>🗺️ 단지·동호수 배치</h2>
+          <div class="gallery" id="gallery2"></div>
+          <p class="note-small">※ 단지배치도상 각 동은 ① 4·5호 판상부(84A, 서향~서남향) ② 45° 꺾인 타워 날개(2·3호, 84B, 서남향) ③ 1호 종형 날개(84C, 남향~남동향 — 101동 4호만 서향)로 구성. 105동만 건물이 45° 회전.</p>
+        </div>
+
+        <div class="card">
+          <h2>📊 옆 단지 '레이크써밋 웰가' 실측 참고</h2>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>웰가 타입</th><th class="num">경쟁률</th><th class="num">최저 가점</th><th class="num">추첨 확률(1인)</th></tr></thead>
+              <tbody>
+                <tr><td>84A (4Bay)</td><td class="num">61.69 : 1</td><td class="num">62점</td><td class="num">0.99%</td></tr>
+                <tr><td>84B (최다)</td><td class="num">20.54 : 1</td><td class="num">52점</td><td class="num">2.98%</td></tr>
+                <tr><td>78 (4Bay)</td><td class="num">11.27 : 1</td><td class="num">50점</td><td class="num">5.52%</td></tr>
+                <tr><td>119 (추첨100%)</td><td class="num">28.11 : 1</td><td class="num">-</td><td class="num">3.56%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note-small">※ 내 가점은 무주택 18 + 부양가족 0명 5 + 통장 2~3 = <strong>약 00점</strong>대로 가점 40% 안에 들기 어려움 → <strong>추첨 60%(84B 약 71세대·84C 약 35세대)</strong>가 승부처. 실제 확률은 12-28 특공 경쟁률로 다시 계산.</p>
+        </div>
+      </section>
+
+      <!-- 분양가·자금 -->
+      <section class="panel" data-panel="finance">
+        <div class="card">
+          <h2>💰 내 자금 계산 <span class="badge b-green">확정 분양가</span></h2>
+          <div class="type-pick">
+            <button class="pick-btn" data-ftype="84B" onclick="pickFinanceType('84B')">84B</button>
+            <button class="pick-btn" data-ftype="84C" onclick="pickFinanceType('84C')">84C</button>
+            <button class="pick-btn" data-ftype="84A" onclick="pickFinanceType('84A')">84A</button>
+          </div>
+          <label class="opt-row" style="cursor:default">
+            <span class="opt-name">층 선택</span>
+            <select id="floorSel" style="font-family:inherit;font-size:13px;font-weight:700;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text)"></select>
+          </label>
+          <div class="fin-grid" style="margin-top:10px">
+            <div class="fin-box">
+              <div class="fin-k">공급금액</div>
+              <div class="fin-v" id="supPrice">5억 3,600만</div>
+              <div class="fin-n">취득세·등기비 미포함</div>
+            </div>
+            <div class="fin-box">
+              <div class="fin-k">계약금 10%</div>
+              <div class="fin-v" id="downTotal">5,360만</div>
+              <div class="fin-n" id="downSplit">계약시 2,000만 + 30일 내 3,360만</div>
+            </div>
+            <div class="fin-box" id="boxNow">
+              <div class="fin-k">계약 시 필요 현금</div>
+              <div class="fin-v" id="cashNow">-</div>
+              <div class="fin-n">계약금 2,000만 + 확장 계약금 174만 + 옵션 계약금</div>
+            </div>
+            <div class="fin-box" id="boxLeft">
+              <div class="fin-k">현금 0,000만 대비</div>
+              <div class="fin-v" id="cashLeft">-</div>
+              <div class="fin-n" id="cashLeftNote">계약 시점 기준</div>
+            </div>
+            <div class="fin-box">
+              <div class="fin-k">30일 내 추가</div>
+              <div class="fin-v" id="cash30">-</div>
+              <div class="fin-n">계약금 잔액</div>
+            </div>
+            <div class="fin-box">
+              <div class="fin-k">입주 시 별도</div>
+              <div class="fin-v" id="cashMove">-</div>
+              <div class="fin-n">발코니 확장 잔액 + 옵션 잔액</div>
+            </div>
+          </div>
+          <p class="note-small">※ 중도금 60%는 집단대출(이자후불제), 잔금 30%는 입주 시. 발코니 확장 <strong>1,740만 원</strong>(계약 시 174만 + 입주 시 1,566만) 전 타입 동일.</p>
+        </div>
+
+        <div class="card">
+          <h2>🧩 유상옵션 (선택 시 자동 반영)</h2>
+          <div id="optList"></div>
+          <p class="note-small">※ 금액은 공고문 46~47쪽(VAT 포함). 옵션은 <strong>발코니 확장 시에만</strong> 선택 가능하고, 계약 체결 일정은 '추후 안내'. 알파룸·홈바 특화는 주방 특화를 골라야 선택 가능하며 항목별 부분·교차 선택은 불가.</p>
+        </div>
+      </section>
+
+      <!-- 메모 -->
+      <section class="panel" data-panel="memo">
+        <div class="card">
+          <h2>🗒️ 내 청약 메모</h2>
+          <textarea id="userMemo" placeholder="견본주택에서 볼 점, 자금 계획, 궁금한 점 등을 적어 두면 자동 저장돼요."></textarea>
+          <p class="note-small">※ 메모는 이 기기에 저장됩니다.</p>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <!-- 자격 -->
+      <section class="panel" data-panel="qual">
+        <div class="card">
+          <h2>✅ 내 청약 자격 <span class="badge b-green">1순위 확정</span></h2>
+          <div class="qual-list">
+            <div class="qual-item">
+              <div class="qual-top"><span class="qual-title">1. 진주 거주기간</span><span class="badge b-green">충족</span></div>
+              <p class="qual-desc">공고문 기준일 <strong>2025.12.18. 이전부터 계속 거주</strong> → 내 전입일 <strong>2025-12-00</strong>, 3일 여유로 해당지역 1순위.</p>
+            </div>
+            <div class="qual-item">
+              <div class="qual-top"><span class="qual-title">2. 청약통장·예치금</span><span class="badge b-green">충족</span></div>
+              <p class="qual-desc">가입 6개월 경과 + 경남 85㎡ 이하 예치금 <strong>200만 원</strong> 이상(보유 완료).</p>
+            </div>
+            <div class="qual-item">
+              <div class="qual-top"><span class="qual-title">3. 특별공급</span><span class="badge b-red">신청 불가</span></div>
+              <p class="qual-desc">공고문 원문: "1인 가구 중 단독세대는 전용 60㎡ 이하 주택형에 한하여 신청 가능(본 주택은 60㎡ 이하 없음)" → <strong>생애최초 특공 불가</strong>. 신혼·신생아·다자녀·노부모도 대상 아님.</p>
+            </div>
+            <div class="qual-item">
+              <div class="qual-top"><span class="qual-title">4. 일반공급 1순위</span><span class="badge b-blue">추첨 60%</span></div>
+              <p class="qual-desc">85㎡ 이하 = 가점 40% + 추첨 60%, 지역 우선(진주 1년 이상 → 기타지역). 비규제지역이라 무주택·유주택 동일 추첨.</p>
+            </div>
+            <div class="qual-item">
+              <div class="qual-top"><span class="qual-title">5. 전매·재당첨</span><span class="badge b-amber">제한 없음</span></div>
+              <p class="qual-desc">비규제지역·분양가상한제 미적용 → 전매제한·거주의무·재당첨제한 모두 없음. 단 당첨 시 청약통장 재사용 불가.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📝 실전 체크리스트</h2>
+          <div class="chk-list" id="chkList"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⚡ 비키바라에게 바로 시키기</h2>
+    <div class="actions">
+      <a class="btn-link" href="prompt:엘리프 진주 84B랑 84C 중에 내 가점이랑 자금 기준으로 유리한 쪽 다시 계산해 줘">🧮 84B vs 84C 재계산</a>
+      <a class="btn-link secondary" href="prompt:엘리프 진주 공고문에서 내가 놓친 조건 있는지 다시 점검해 줘">🔍 공고문 재점검</a>
+    </div>
+  </div>
+</div>
+
+<div id="zoom" role="dialog" aria-modal="true" aria-label="이미지 크게 보기">
+  <button class="close" onclick="closeZoom()" aria-label="닫기">✕</button>
+  <div class="zoom-scroll" id="zoomScroll"><img id="zoomImg" alt="확대 이미지"></div>
+  <div class="zoom-foot" id="zoomCap"><small>이미지를 탭하면 크게(스크롤로 이동) · 바깥을 탭하면 닫기</small></div>
+</div>
+
+<script>
+const PRICES = {
+  '84A': [['20~24층',55200],['15~19층',54600],['10~14층',53500],['5~9층',52400],['3~4층',51300],['2층',50200],['1층',49400]],
+  '84B': [['20~25층',53600],['15~19층',53100],['10~14층',52000],['5~9층',51000],['3~4층',49900],['2층',48800],['1층',48200]],
+  '84C': [['20~25층',55800],['15~19층',55200],['10~14층',54100],['5~9층',53000],['3~4층',51900],['2층',50700],['1층',49900]]
+};
+const LINES = {
+  '84A': '102·103·104·106동 4·5호 / 105동 1·3·4호',
+  '84B': '101·102·103·104·106동 2·3호 / 105동 2호',
+  '84C': '102·103·104·106동 1호 / 101동 1·4호'
+};
+
+const OPTIONS = [
+  { key: 'op_ac1',   name: '시스템에어컨 3실(거실·주방·침실1)', price: {'84A':480,'84B':480,'84C':480} },
+  { key: 'op_ac2',   name: '시스템에어컨 5실', price: {'84A':690,'84B':690,'84C':690} },
+  { key: 'op_door',  name: '현관 중문', price: {'84A':120,'84B':80,'84C':120} },
+  { key: 'op_care',  name: '현관 케어룸 (84C 전용)', price: {'84C':215} },
+  { key: 'op_kb1',   name: '주방 베이직(아일랜드장+사각싱크볼)', price: {'84A':210,'84B':210,'84C':210} },
+  { key: 'op_kb2',   name: '주방 시그니처1', price: {'84A':485,'84B':690,'84C':485} },
+  { key: 'op_kb3',   name: '주방 시그니처2', price: {'84A':750,'84B':950,'84C':750} },
+  { key: 'op_alpha', name: '알파룸 → 주방팬트리', price: {'84A':95,'84B':170,'84C':95} },
+  { key: 'op_sub',   name: '알파룸 → 보조주방', price: {'84A':380,'84C':380} },
+  { key: 'op_fridge',name: '빌트인 냉장고 세트', price: {'84A':670,'84B':670,'84C':670} },
+  { key: 'op_dress', name: '드레스룸 특화', price: {'84A':160,'84B':130,'84C':160} },
+  { key: 'op_liv',   name: '거실 아트월 특화', price: {'84A':150,'84B':150,'84C':150} },
+  { key: 'op_light', name: '거실조명 특화(우물천장+실링팬)', price: {'84A':190,'84B':190,'84C':190} },
+  { key: 'op_floor', name: '벽/바닥 특화(디자인월·마루)', price: {'84A':165,'84B':165,'84C':165} },
+  { key: 'op_homebar', name: '홈바 + 복도 팬트리 (84A·84C)', price: {'84A':475,'84C':475} },
+  { key: 'op_bed2',   name: '침실2 가구 특화 (84B)', price: {'84B':250} },
+  { key: 'op_bath1',  name: '공용욕실 특화', price: {'84A':280,'84B':280,'84C':280} },
+  { key: 'op_bath2',  name: '부부욕실 특화', price: {'84A':250,'84B':250,'84C':250} },
+  { key: 'op_ind',    name: '3구 인덕션 (LG전자)', price: {'84A':120,'84B':120,'84C':120} },
+  { key: 'op_dw',     name: '빌트인 식기세척기 14인용', price: {'84A':175,'84B':175,'84C':175} },
+  { key: 'op_oven',   name: '빌트인 광파오븐', price: {'84A':100,'84B':100,'84C':100} },
+  { key: 'op_fan1',   name: '공용욕실 스마트 복합환풍기', price: {'84A':95,'84B':95,'84C':95} },
+  { key: 'op_fan2',   name: '부부욕실 스마트 복합환풍기', price: {'84A':95,'84B':95,'84C':95} },
+  { key: 'op_dehum',  name: '드레스룸 천장형 제습기', price: {'84A':150,'84B':150,'84C':150} },
+  { key: 'op_vent',   name: '공기청정 환기시스템', price: {'84A':110,'84B':110,'84C':110} }
+];
+
+const GALLERY = [
+  { src: 'plan_84B.jpg', t: '84B 확장 기본형', s: '3Bay 타워형 · 서남향' },
+  { src: 'plan_84C.jpg', t: '84C 확장 기본형', s: '4Bay 판상형 · 남~남동향' },
+  { src: 'plan_84A.jpg', t: '84A 확장 기본형', s: '4Bay 판상형 · 서~서남향' },
+  { src: 'plan_84C_opt.jpg', t: '84C 확장 옵션형', s: '알파룸→주방팬트리' },
+  { src: 'plan_84B_opt.jpg', t: '84B 확장 옵션형', s: '드레스룸·주방 특화 반영' }
+];
+const GALLERY2 = [
+  { src: 'assets/siteplan.jpg', t: '단지배치도', s: '북쪽=왼쪽 방위계 · 101~106동' },
+  { src: 'assets/dongho.jpg', t: '동·호수 배치도', s: '타입별 색 구분' }
+];
+
+const CHECKLIST = [
+  { id: 'elif_chk_chobon', title: '주민등록초본 전입일 2025-12-00 확인', sub: '전출·말소 이력 없이 계속 거주인지 확인 (기준일 2025.12.18)' },
+  { id: 'elif_chk_bank', title: '청약통장 예치금 200만 원 유지', sub: '가입 6개월 경과 · 경남 85㎡ 이하 기준' },
+  { id: 'elif_chk_auth', title: '청약홈 로그인·인증서 미리 점검', sub: '청약 당일 인증서 오류로 못 넣는 사례 많음 — 폰에 인증서 저장' },
+  { id: 'elif_chk_rate', title: '12/28 저녁 특공 경쟁률 확인', sub: '타입별 쏠림 보고 12/29 1순위 타입(84B/84C) 최종 결정' },
+  { id: 'elif_chk_mh', title: '12/29 1순위 접수 (09:00~17:30)', sub: '취소는 당일 17:30까지만 가능 — 접수 후 취소 불가' },
+  { id: 'elif_chk_docs', title: '서류 준비 (1/9~1/16)', sub: '초본·가족관계증명서·무주택 확인서류' },
+  { id: 'elif_chk_cash', title: '계약 현금 준비 (계약시 2,174만 / 30일 내 3,360만)', sub: '84B 20~25층 기준. 0,000만으로 계약 시점은 여유, 30일 뒤까지 보면 360만 부족' },
+  { id: 'elif_chk_opt', title: '유상옵션 결정 (확장 시에만 선택)', sub: '에어컨·주방·중문 우선순위 정하고 견본주택에서 확인' }
+];
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelector('.panel[data-panel="' + btn.dataset.tab + '"]').classList.add('active');
+  });
+});
+function syncDesktop() { document.body.classList.toggle('all-desktop', window.innerWidth >= 800); }
+window.addEventListener('resize', syncDesktop);
+syncDesktop();
+
+// D-days
+(function renderDdays() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const events = [
+    { label: '특별공급 접수', date: '2026-12-28', cls: '' },
+    { label: '내 1순위 접수', date: '2026-12-29', cls: 'highlight' },
+    { label: '2순위 접수', date: '2026-12-30', cls: '' },
+    { label: '당첨자 발표', date: '2027-01-06', cls: '' },
+    { label: '정당계약 시작', date: '2027-01-18', cls: '' }
+  ];
+  document.getElementById('ddayGrid').innerHTML = events.map(e => {
+    const p = e.date.split('-').map(Number);
+    const diff = Math.round((new Date(p[0], p[1] - 1, p[2]) - today) / 86400000);
+    const dStr = diff === 0 ? 'D-Day' : diff > 0 ? 'D-' + diff : 'D+' + Math.abs(diff);
+    return '<div class="dday-card ' + (e.cls || (diff < 0 ? 'ok' : '')) + '">' +
+      '<div class="dday-label">' + e.label + '</div>' +
+      '<div class="dday-num">' + dStr + '</div>' +
+      '<div class="dday-date">' + e.date + '</div></div>';
+  }).join('');
+})();
+
+// Gallery + zoom
+function renderGallery(target, items) {
+  document.getElementById(target).innerHTML = items.map(g =>
+    '<div class="shot" onclick="openZoom(\'' + g.src + '\',\'' + g.t + '\')">' +
+    '<img src="' + g.src + '" alt="' + g.t + '" loading="lazy">' +
+    '<div class="shot-cap">' + g.t + '<span>' + g.s + '</span></div></div>'
+  ).join('');
+}
+renderGallery('gallery', GALLERY);
+renderGallery('gallery2', GALLERY2);
+function openZoom(src, cap) {
+  const z = document.getElementById('zoom');
+  z.classList.remove('big');
+  document.getElementById('zoomImg').src = src;
+  document.getElementById('zoomCap').innerHTML =
+    (cap ? '<b>' + cap + '</b>' : '') +
+    '<small>이미지를 탭하면 크게(스크롤로 이동) · 바깥을 탭하면 닫기</small>';
+  z.classList.add('on');
+  document.getElementById('zoomScroll').scrollTop = 0;
+  document.getElementById('zoomScroll').scrollLeft = 0;
+}
+function closeZoom() { document.getElementById('zoom').classList.remove('on', 'big'); }
+document.getElementById('zoom').addEventListener('click', e => {
+  if (e.target.id === 'zoom' || e.target.id === 'zoomScroll') closeZoom();
+  else if (e.target.id === 'zoomImg') document.getElementById('zoom').classList.toggle('big');
+});
+
+// Checklist
+(function renderChecklist() {
+  const wrap = document.getElementById('chkList');
+  CHECKLIST.forEach(item => {
+    const checked = localStorage.getItem(item.id) === 'true';
+    const row = document.createElement('label');
+    row.className = 'chk-row' + (checked ? ' done' : '');
+    row.innerHTML = '<input type="checkbox"' + (checked ? ' checked' : '') + '><div>' +
+      '<span class="chk-text">' + item.title + '</span>' +
+      '<span class="chk-sub">' + item.sub + '</span></div>';
+    row.querySelector('input').addEventListener('change', ev => {
+      localStorage.setItem(item.id, ev.target.checked ? 'true' : 'false');
+      row.classList.toggle('done', ev.target.checked);
+    });
+    wrap.appendChild(row);
+  });
+})();
+
+// Type pick (안내용)
+function applyTypeUI(val) {
+  document.querySelectorAll('.pick-btn[data-type]').forEach(b => b.classList.toggle('selected', b.dataset.type === val));
+  ['84A', '84B', '84C'].forEach(t => {
+    const row = document.getElementById('row' + t);
+    if (row) row.classList.toggle('mine', t === val);
+  });
+}
+function pickType(val) {
+  localStorage.setItem('elif_target_type', val);
+  applyTypeUI(val);
+  pickFinanceType(val);
+}
+applyTypeUI(localStorage.getItem('elif_target_type') || '84B');
+
+// Finance
+let finType = localStorage.getItem('elif_fin_type') || (localStorage.getItem('elif_target_type') || '84B');
+function fmtMan(m) {
+  m = Math.round(m);
+  if (m >= 10000) {
+    const eok = Math.floor(m / 10000), rest = m % 10000;
+    return rest === 0 ? eok + '억' : eok + '억 ' + rest.toLocaleString() + '만';
+  }
+  return m.toLocaleString() + '만';
+}
+function floorOptions() {
+  const sel = document.getElementById('floorSel');
+  const prev = sel.value;
+  sel.innerHTML = PRICES[finType].map(p => '<option value="' + p[1] + '">' + p[0] + '</option>').join('');
+  if (prev && PRICES[finType].some(p => String(p[1]) === String(prev))) sel.value = prev;
+}
+function renderOptions() {
+  const wrap = document.getElementById('optList');
+  wrap.innerHTML = '';
+  OPTIONS.forEach(o => {
+    const price = o.price[finType];
+    if (!price) return;
+    const on = localStorage.getItem(o.key + '_' + finType) === 'true';
+    const row = document.createElement('label');
+    row.className = 'opt-row';
+    row.innerHTML = '<input type="checkbox"' + (on ? ' checked' : '') + '>' +
+      '<span class="opt-name">' + o.name + '</span>' +
+      '<span class="opt-price">' + fmtMan(price) + '원</span>';
+    row.querySelector('input').addEventListener('change', ev => {
+      localStorage.setItem(o.key + '_' + finType, ev.target.checked ? 'true' : 'false');
+      updateFinance();
+    });
+    wrap.appendChild(row);
+  });
+}
+function pickFinanceType(t) {
+  finType = t;
+  localStorage.setItem('elif_fin_type', t);
+  document.querySelectorAll('.pick-btn[data-ftype]').forEach(b => b.classList.toggle('selected', b.dataset.ftype === t));
+  floorOptions();
+  renderOptions();
+  updateFinance();
+}
+function updateFinance() {
+  const price = Number(document.getElementById('floorSel').value) || PRICES[finType][0][1];
+  const down = price * 0.10;
+  const first = Math.min(2000, down);
+  const rest = down - first;
+  let optSum = 0;
+  OPTIONS.forEach(o => {
+    if (o.price[finType] && localStorage.getItem(o.key + '_' + finType) === 'true') optSum += o.price[finType];
+  });
+  const balconyNow = 174, balconyLater = 1566;
+  const optNow = optSum * 0.10, optLater = optSum * 0.90;
+  const nowNeed = first + balconyNow + optNow;
+  const left = 5000 - nowNeed;
+
+  document.getElementById('supPrice').textContent = fmtMan(price) + '원';
+  document.getElementById('downTotal').textContent = fmtMan(down) + '원';
+  document.getElementById('downSplit').textContent = '계약시 ' + fmtMan(first) + ' + 30일 내 ' + fmtMan(rest);
+  document.getElementById('cashNow').textContent = fmtMan(nowNeed) + '원';
+  document.getElementById('cashLeft').textContent = (left >= 0 ? '+' : '-') + fmtMan(Math.abs(left)) + '원';
+  document.getElementById('cashLeftNote').textContent = left >= 0 ? '계약 시점은 0,000만으로 충분' : '계약 시점에 이미 부족';
+  const b1 = document.getElementById('boxNow'), b2 = document.getElementById('boxLeft');
+  b1.classList.toggle('good', left >= 0); b1.classList.toggle('bad', left < 0);
+  b2.classList.toggle('good', left >= 0); b2.classList.toggle('bad', left < 0);
+  document.getElementById('cash30').textContent = fmtMan(rest) + '원';
+  document.getElementById('cashMove').textContent = fmtMan(balconyLater + optLater) + '원';
+}
+document.getElementById('floorSel').addEventListener('change', updateFinance);
+pickFinanceType(finType);
+
+// Memo
+const memoEl = document.getElementById('userMemo');
+const savedMemo = localStorage.getItem('elif_memo');
+if (savedMemo !== null) memoEl.value = savedMemo;
+memoEl.addEventListener('input', e => localStorage.setItem('elif_memo', e.target.value));
+
+// ===== 한눈에 보기 : 타입별 평면도 & 특징 카드 =====
+const OV = {
+  '84A': {
+    emoji: '🟠', kind: '4Bay 판상형', area: '전용 84.9773㎡', cnt: 196, spec: 105, gen: 91,
+    pmin: 49400, pmax: 55200, p1014: 53500, optMax: 5125,
+    plans: [
+      { src: 'assets/plan_84A_base.jpg', t: '기본형', s: '알파룸 · 기본 주방' },
+      { src: 'assets/plan_84A_ext.jpg', t: '특화형', s: '알파룸→주방팬트리 + 복도팬트리' }
+    ],
+    feats: [
+      '4Bay 판상형 — 거실과 침실 3개가 한 줄로 나란히 창을 향하는 기본 구조예요.',
+      '알파룸·드레스룸·다용도실·현관 팬트리가 기본. 알파룸은 주방팬트리(95만) 또는 보조주방(380만)으로 바꿀 수 있어요.',
+      '5개 동 4·5호 라인(105동만 1·3·4호) · 84B보다 61세대 적은 196세대.'
+    ],
+    lines: '102·103·104·106동 4·5호 / 105동 1·3·4호'
+  },
+  '84B': {
+    emoji: '🟢', kind: '3Bay 타워형', area: '전용 84.9077㎡', cnt: 257, spec: 139, gen: 118,
+    pmin: 48200, pmax: 53600, p1014: 52000, optMax: 4820,
+    plans: [
+      { src: 'assets/plan_84B_base.jpg', t: '기본형', s: '3Bay · 기본 주방' },
+      { src: 'assets/plan_84B_ext.jpg', t: '특화형', s: '드레스룸 · 주방 · 침실2가구 특화' }
+    ],
+    feats: [
+      '3Bay 타워형 — 거실·침실1·침실2가 앞줄, 침실3은 현관 쪽에 따로 떨어져 있어요(컴퓨터방·서재로 쓰기 좋음).',
+      '현관 팬트리·드레스룸(침실1)·주방 팬트리. 알파룸 대신 주방팬트리 특화(170만)만 있어요.',
+      '전 타입 중 세대수 최다(257) · 분양가 최저(4억 8,200만~) · 6개 동 2·3호 라인 전부.'
+    ],
+    lines: '101·102·103·104·106동 2·3호 / 105동 2호 (6개 동 전부)'
+  },
+  '84C': {
+    emoji: '🟣', kind: '4Bay 판상형', area: '전용 84.9584㎡', cnt: 130, spec: 71, gen: 59,
+    pmin: 49900, pmax: 55800, p1014: 54100, optMax: 5340,
+    plans: [
+      { src: 'assets/plan_84C_base.jpg', t: '기본형', s: '알파룸 · 기본 주방' },
+      { src: 'assets/plan_84C_ext.jpg', t: '특화형', s: '알파룸→주방팬트리 + 복도팬트리' }
+    ],
+    feats: [
+      '4Bay 판상형 — 침실1·거실·침실2·침실3가 한 줄. 위쪽에 알파룸·드레스룸·다용도실.',
+      '대형 현관 팬트리 + 알파룸(주방팬트리 95만 / 보조주방 380만). 현관 케어룸 옵션(215만)은 84C·98BT만 있어요.',
+      '세대수 가장 적음(130) · 분양가 가장 높음(5억 5,800만). 101동 4호는 1호 날개와 따로 왼쪽으로 뻗은 판상부.'
+    ],
+    lines: '102·103·104·106동 1호 / 101동 1·4호 (5개 동)'
+  }
+};
+let ovType = '84B';
+try { ovType = sessionStorage.getItem('elif_ov_type') || '84B'; } catch (e) {}
+function renderOvType(t) {
+  ovType = OV[t] ? t : '84B';
+  try { sessionStorage.setItem('elif_ov_type', ovType); } catch (e) {}
+  document.querySelectorAll('.ov-tt').forEach(b => b.classList.toggle('active', b.dataset.ovtype === ovType));
+  const d = OV[ovType];
+  const tot = d.p1014 + 1740 + d.optMax;
+  document.getElementById('ovTypeBody').innerHTML =
+    '<div class="tc ' + ovType + '">' +
+      '<div class="tc-top"><span class="tc-badge">' + d.emoji + ' ' + ovType + '</span><span class="tc-kind">' + d.kind + '</span></div>' +
+      '<div class="tc-meta">' + d.area + ' · <b>' + d.cnt + '세대</b> (특공 ' + d.spec + ' · 일반 ' + d.gen + ')</div>' +
+      '<div class="tc-stats">' +
+        '<div><span>분양가 (1층~최고)</span><b>' + fmtMan(d.pmin) + '원 ~ ' + fmtMan(d.pmax) + '원</b></div>' +
+        '<div><span>10~14층 + 확장 1,740만</span><b>' + fmtMan(d.p1014 + 1740) + '원</b></div>' +
+        '<div><span>풀옵션 포함</span><b>' + fmtMan(tot) + '원 (+' + d.optMax.toLocaleString() + '만)</b></div>' +
+      '</div>' +
+      '<div class="tc-plans">' + d.plans.map(p =>
+        '<figure class="tc-shot" onclick="openZoom(\'' + p.src + '\',\'' + ovType + ' ' + p.t + ' 평면도\')">' +
+        '<img src="' + p.src + '" alt="' + ovType + ' ' + p.t + ' 평면도" loading="lazy">' +
+        '<figcaption>' + p.t + '<small>' + p.s + '</small></figcaption></figure>'
+      ).join('') + '</div>' +
+      '<ul class="tc-feats">' + d.feats.map(f => '<li>' + f + '</li>').join('') + '</ul>' +
+      '<div class="tc-line"><span>배치 라인</span><b>' + d.lines + '</b></div>' +
+    '</div>';
+}
+document.querySelectorAll('.ov-tt').forEach(b => b.addEventListener('click', () => renderOvType(b.dataset.ovtype)));
+renderOvType(ovType);
+
+// ===== ☀️ 일조량 시뮬레이션 =====
+const SUN_LATR = 35.1708 * Math.PI / 180, SUN_LON = 128.0434, SUN_TZ = 9, SUN_DOY = 352;
+const SUN_CX = 180, SUN_CY = 168, SUN_R = 128;
+function sunPos(mins) {
+  const h = mins / 60;
+  const g = 2 * Math.PI / 365 * (SUN_DOY - 1 + (h - 12) / 24);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const tst = mins + eq + 4 * SUN_LON - 60 * SUN_TZ;
+  const ha = (tst / 4 - 180) * Math.PI / 180;
+  const cz = Math.sin(SUN_LATR) * Math.sin(decl) + Math.cos(SUN_LATR) * Math.cos(decl) * Math.cos(ha);
+  const alt = 90 - Math.acos(Math.max(-1, Math.min(1, cz))) * 180 / Math.PI;
+  let az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(SUN_LATR) - Math.tan(decl) * Math.cos(SUN_LATR)) * 180 / Math.PI + 180;
+  az = ((az % 360) + 360) % 360;
+  return { az: az, alt: alt };
+}
+const SUN_RISE = (function () { for (let m = 360; m < 720; m++) { if (sunPos(m).alt > -0.833) return m; } return 451; })();
+const SUN_SET = (function () { for (let m = 1080; m > 720; m--) { if (sunPos(m).alt > -0.833) return m; } return 1033; })();
+function sunAngDiff(a, b) { let d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+function sunDirName(a) { return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round((((a % 360) + 360) % 360) / 45) % 8]; }
+function sunFaceName(a) { const m = { 0: '북', 45: '북동', 90: '동', 135: '남동', 160: '남~남동', 180: '남', 225: '남서', 270: '서', 315: '북서', 340: '북~북서' }; return m[Math.round((((a % 360) + 360) % 360)) ] || sunDirName(a); }
+function sunFmtHM(m) { m = Math.round(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function sunXY(az, r) { const rad = az * Math.PI / 180; return [SUN_CX - r * Math.cos(rad), SUN_CY - r * Math.sin(rad)]; }
+const SUN_LAYOUT = {
+  '84A': { w: 156, front: [['침실1', 0.24], ['거실', 0.28], ['침실2', 0.24], ['침실3', 0.24]], back: [['드레스룸', 0.30], ['주방/식당', 0.40, 'win'], ['알파룸', 0.30, 'win']] },
+  '84B': { w: 126, front: [['침실2', 0.33], ['거실', 0.34], ['침실1', 0.33]], back: [['주방/식당', 0.36, 'win'], ['침실3', 0.30, 'win'], ['현관·드레스룸', 0.34]] },
+  '84C': { w: 156, front: [['침실1', 0.24], ['거실', 0.28], ['침실2', 0.24], ['침실3', 0.24]], back: [['드레스룸', 0.30], ['주방/식당', 0.40, 'win'], ['알파룸', 0.30, 'win']] }
+};
+const SUN_UNITS = [
+  { key: '84A_2346', grp: '84A', label: '84A · 102·103·104·106동 4·5호 (서향~서남향)', front: 270 },
+  { key: '84A_105', grp: '84A', label: '84A · 105동 1·3·4호 (서남향·45° 회전동)', front: 225 },
+  { key: '84B_12346', grp: '84B', label: '84B · 101·102·103·104·106동 2·3호 (서남향)', front: 225 },
+  { key: '84B_105', grp: '84B', label: '84B · 105동 2호 (서남향·45° 회전동)', front: 225 },
+  { key: '84C_2346', grp: '84C', label: '84C · 102·103·104·106동 1호 (남향~남동향)', front: 160 },
+  { key: '84C_1011', grp: '84C', label: '84C · 101동 1호 (남향~남동향)', front: 160 },
+  { key: '84C_1014', grp: '84C', label: '84C · 101동 4호 (서향·별도 판상부)', front: 270 }
+];
+let sunKey = '84A_2346', sunMins = 780, sunRAF = null, sunCells = [];
+function sunUnit() { return SUN_UNITS.filter(u => u.key === sunKey)[0] || SUN_UNITS[0]; }
+function sunRangeText(dir) {
+  let lo = null, hi = null;
+  for (let m = 420; m <= 1080; m += 2) {
+    const p = sunPos(m);
+    if (p.alt > 0 && sunAngDiff(p.az, dir) <= 85) { if (lo === null) lo = m; hi = m; }
+  }
+  if (lo === null) return '직사광 없음';
+  const mins = hi - lo;
+  return sunFmtHM(lo) + ' ~ ' + sunFmtHM(hi) + ' (약 ' + Math.floor(mins / 60) + '시간' + (mins % 60 ? ' ' + (mins % 60) + '분' : '') + ')';
+}
+(function initSunSelect() {
+  const sel = document.getElementById('sunUnit');
+  let html = '', cur = '';
+  SUN_UNITS.forEach(function (u) {
+    if (u.grp !== cur) { if (cur) html += '</optgroup>'; html += '<optgroup label="' + u.grp + '">'; cur = u.grp; }
+    html += '<option value="' + u.key + '">' + u.label + '</option>';
+  });
+  if (cur) html += '</optgroup>';
+  sel.innerHTML = html;
+  try { const sv = sessionStorage.getItem('elif_sun_unit'); if (sv && SUN_UNITS.some(u => u.key === sv)) sunKey = sv; } catch (e) {}
+  sel.value = sunKey;
+  sel.addEventListener('change', function () { sunKey = sel.value; try { sessionStorage.setItem('elif_sun_unit', sunKey); } catch (e) {} buildSun(); updateSun(sunMins); });
+})();
+function buildSun() {
+  const u = sunUnit(), lay = SUN_LAYOUT[u.grp], F = u.front, theta = F + 90, W = lay.w, hw = W / 2;
+  const top = -40, mid = 2, bot = 40;
+  sunCells = [];
+  let x = -hw;
+  lay.back.forEach(function (c) { const w = W * c[1]; sunCells.push({ x: x, y: top, w: w, h: mid - top, name: c[0], win: c[2] === 'win' ? 'back' : null, dir: (F + 180) % 360 }); x += w; });
+  x = -hw;
+  lay.front.forEach(function (c) { const w = W * c[1]; sunCells.push({ x: x, y: mid, w: w, h: bot - mid, name: c[0], win: 'front', dir: F }); x += w; });
+  let s = '<defs>' +
+    '<linearGradient id="sgF" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb300" stop-opacity="0.95"/><stop offset="0.55" stop-color="#ffc93c" stop-opacity="0.5"/><stop offset="1" stop-color="#ffe082" stop-opacity="0"/></linearGradient>' +
+    '<linearGradient id="sgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb300" stop-opacity="0.95"/><stop offset="0.55" stop-color="#ffc93c" stop-opacity="0.5"/><stop offset="1" stop-color="#ffe082" stop-opacity="0"/></linearGradient>' +
+    '<radialGradient id="sunGlow"><stop offset="0" stop-color="#ffd54f" stop-opacity="0.6"/><stop offset="1" stop-color="#ffd54f" stop-opacity="0"/></radialGradient>' +
+    '</defs>';
+  s += '<rect x="0.5" y="0.5" width="359" height="319" rx="14" fill="var(--surface-2)" stroke="var(--border)"/>';
+  s += '<text x="180" y="17" text-anchor="middle" class="sun-ctext">▲ 동쪽 (해 뜨는 쪽)</text>';
+  s += '<text x="353" y="172" text-anchor="end" class="sun-ctext">남 ▶</text>';
+  s += '<text x="180" y="313" text-anchor="middle" class="sun-ctext">▼ 서쪽 (해 지는 쪽)</text>';
+  s += '<text x="7" y="172" text-anchor="start" class="sun-ctext">◀ 북</text>';
+  let pts = [];
+  for (let m = Math.ceil(SUN_RISE / 10) * 10; m <= SUN_SET; m += 10) { const p = sunPos(m), q = sunXY(p.az, SUN_R); pts.push(q[0].toFixed(1) + ',' + q[1].toFixed(1)); }
+  s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--text-sub)" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>';
+  for (let h = 8; h <= 17; h++) {
+    const p = sunPos(h * 60); if (p.alt < -1) continue;
+    const q = sunXY(p.az, SUN_R), lq = sunXY(p.az, SUN_R + 17);
+    s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="2.2" fill="var(--text-sub)" opacity="0.65"/>';
+    if (h % 2 === 0) s += '<text x="' + lq[0].toFixed(1) + '" y="' + (lq[1] + 3).toFixed(1) + '" text-anchor="middle" class="sun-htext">' + h + '시</text>';
+  }
+  let g = '<g id="sunBld" transform="translate(' + SUN_CX + ',' + SUN_CY + ') rotate(' + theta + ')">';
+  sunCells.forEach(function (c, i) {
+    g += '<rect x="' + c.x.toFixed(1) + '" y="' + c.y + '" width="' + c.w.toFixed(1) + '" height="' + c.h + '" fill="var(--surface)" stroke="var(--border)" stroke-width="0.8"/>';
+  });
+  sunCells.forEach(function (c, i) {
+    if (!c.win) return;
+    g += '<rect id="sunP' + i + '" x="' + (c.x + 0.8).toFixed(1) + '" y="' + (c.y + 0.8) + '" width="' + (c.w - 1.6).toFixed(1) + '" height="' + (c.h - 1.6) + '" rx="2" fill="url(#' + (c.win === 'front' ? 'sgF' : 'sgB') + ')" opacity="0"/>';
+  });
+  sunCells.forEach(function (c, i) {
+    if (!c.win) return;
+    const y = c.win === 'front' ? bot + 2.6 : top - 2.6;
+    g += '<line class="sunW' + i + '" x1="' + (c.x + 4).toFixed(1) + '" x2="' + (c.x + c.w - 4).toFixed(1) + '" y1="' + y + '" y2="' + y + '" stroke="#0ea5e9" stroke-width="3.2" stroke-linecap="round" opacity="0.5"/>';
+  });
+  sunCells.forEach(function (c, i) {
+    const tx = c.x + c.w / 2, ty = c.y + c.h / 2;
+    const tw = c.w - 5, est = c.name.length * 8.4;
+    g += '<text x="' + tx.toFixed(1) + '" y="' + (ty + 3).toFixed(1) + '" text-anchor="middle" class="sun-rtext" transform="rotate(' + (-theta) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')"' + (est > tw ? ' textLength="' + tw.toFixed(1) + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' + c.name + '</text>';
+  });
+  g += '</g>';
+  s += g;
+  s += '<g id="sunRays" opacity="0"><line id="ray0" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.75"/><line id="ray1" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.55"/><line id="ray2" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.55"/></g>';
+  let sunG = '<g id="sunDisc" transform="translate(-60,-60)" opacity="0"><circle r="21" fill="url(#sunGlow)"/><circle r="11" fill="#ffb300" stroke="#fff3c4" stroke-width="1.5"/>';
+  for (let a = 0; a < 8; a++) { const ar = a * 45 * Math.PI / 180; sunG += '<line x1="' + (14 * Math.cos(ar)).toFixed(1) + '" y1="' + (14 * Math.sin(ar)).toFixed(1) + '" x2="' + (19 * Math.cos(ar)).toFixed(1) + '" y2="' + (19 * Math.sin(ar)).toFixed(1) + '" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/>'; }
+  sunG += '</g>';
+  s += sunG;
+  document.getElementById('sunSvg').innerHTML = s;
+  // rooms chips (windowed rooms only)
+  const rc = sunCells.map(function (c, i) { return c.win ? '<div class="sun-room" data-i="' + i + '"><i></i><b>' + c.name + '</b><span>' + sunFaceName(c.dir) + ' 향</span></div>' : ''; }).join('');
+  document.getElementById('sunRooms').innerHTML = rc;
+  // window time ranges
+  const rows = [];
+  rows.push({ label: (lay.front.length === 4 ? '앞줄 4Bay 창' : '앞줄 3Bay 창') + ' · ' + sunFaceName(F) + ' ' + Math.round(F) + '°', dir: F });
+  rows.push({ label: '뒷줄 창(주방·' + (u.grp === '84B' ? '침실3' : '알파룸') + ') · ' + sunFaceName((F + 180) % 360) + ' ' + Math.round((F + 180) % 360) + '°', dir: (F + 180) % 360 });
+  document.getElementById('sunWin').innerHTML = rows.map(function (r) {
+    return '<div class="sun-wrow"><span>' + r.label + '</span><b>' + sunRangeText(r.dir) + '</b></div>';
+  }).join('');
+}
+function updateSun(mins) {
+  sunMins = Math.max(420, Math.min(1080, Math.round(mins / 5) * 5));
+  const p = sunPos(sunMins), up = p.alt > 0;
+  document.getElementById('sunRange').value = sunMins;
+  document.getElementById('sunTime').textContent = sunFmtHM(sunMins);
+  const lvl = up ? (Math.sin(p.alt * Math.PI / 180) / Math.sin(30 * Math.PI / 180)) : 0;
+  const altF = Math.max(0, Math.min(1, lvl));
+  document.getElementById('sunPos').innerHTML = up
+    ? '<b>' + sunDirName(p.az) + ' ' + Math.round(p.az) + '° · 고도 ' + Math.round(p.alt) + '°</b><br>' + (p.alt < 15 ? '해가 낮아 실내 깊숙이 들어오는 때' : '한낮 태양')
+    : '<b>🌙 해가 없어요</b><br>' + (sunMins < SUN_RISE ? '일출(' + sunFmtHM(SUN_RISE) + ') 전' : '일몰(' + sunFmtHM(SUN_SET) + ') 후');
+  const disc = document.getElementById('sunDisc'), rays = document.getElementById('sunRays');
+  if (up) {
+    const q = sunXY(p.az, SUN_R);
+    disc.setAttribute('transform', 'translate(' + q[0].toFixed(1) + ',' + q[1].toFixed(1) + ')');
+    disc.setAttribute('opacity', '1');
+    const dx = (SUN_CX - q[0]) / SUN_R, dy = (SUN_CY - q[1]) / SUN_R, px = -dy, py = dx;
+    const offs = [0, -13, 13];
+    offs.forEach(function (o, k) {
+      const el = document.getElementById('ray' + k);
+      const sx = q[0] + dx * 22 + px * o, sy = q[1] + dy * 22 + py * o;
+      const ex = q[0] + dx * 82 + px * o, ey = q[1] + dy * 82 + py * o;
+      el.setAttribute('x1', sx.toFixed(1)); el.setAttribute('y1', sy.toFixed(1));
+      el.setAttribute('x2', ex.toFixed(1)); el.setAttribute('y2', ey.toFixed(1));
+    });
+    rays.setAttribute('opacity', '1');
+  } else {
+    disc.setAttribute('opacity', '0');
+    rays.setAttribute('opacity', '0');
+  }
+  const lit = [];
+  sunCells.forEach(function (c, i) {
+    if (!c.win) return;
+    const diff = sunAngDiff(p.az, c.dir);
+    const k = up ? Math.max(0, Math.cos(diff * Math.PI / 180)) * altF : 0;
+    const el = document.getElementById('sunP' + i);
+    if (el) el.setAttribute('opacity', Math.min(0.92, (k * 1.05)).toFixed(2));
+    const wl = document.querySelector('.sunW' + i);
+    if (wl) wl.setAttribute('opacity', (0.35 + 0.65 * Math.min(1, k * 1.6)).toFixed(2));
+    const chip = document.querySelector('.sun-room[data-i="' + i + '"]');
+    const on = k > 0.1;
+    if (chip) chip.classList.toggle('on', on);
+    if (on) lit.push(c.name);
+  });
+  document.getElementById('sunNow').innerHTML = up
+    ? (lit.length ? '<b>☀ 지금 해 드는 곳:</b> ' + lit.join(' · ') : '<b>지금은 직사광이 드는 창이 없어요</b> — 모두 그늘(간접광) 시간대') + (p.alt < 15 ? ' <span style="color:var(--text-sub)">· 해가 낮아 깊게 들어옴</span>' : '')
+    : '<b>🌙 해가 진 시간</b> — 모든 창이 그늘이에요';
+}
+function stopSunPlay() { if (sunRAF) { cancelAnimationFrame(sunRAF); sunRAF = null; } const b = document.getElementById('sunPlay'); if (b) b.textContent = '▶ 하루 재생'; }
+(function initSunPlay() {
+  const range = document.getElementById('sunRange'), btn = document.getElementById('sunPlay');
+  range.addEventListener('input', function () { stopSunPlay(); updateSun(Number(range.value)); });
+  btn.addEventListener('click', function () {
+    if (sunRAF) { stopSunPlay(); return; }
+    let m = (sunMins >= 1075 || sunMins < 421) ? 420 : sunMins;
+    let last = null;
+    btn.textContent = '⏸ 정지';
+    function step(ts) {
+      if (last === null) last = ts;
+      const dt = Math.min(80, ts - last); last = ts;
+      m += dt * 0.07;
+      if (m >= 1080) { m = 1080; updateSun(m); stopSunPlay(); return; }
+      updateSun(m);
+      sunRAF = requestAnimationFrame(step);
+    }
+    sunRAF = requestAnimationFrame(step);
+  });
+  document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.tab !== 'overview') stopSunPlay(); }); });
+})();
+buildSun();
+updateSun(sunMins);
+</script>
+
+<script>
+(function(){
+  try {
+    var p = new URLSearchParams(location.search);
+    var su = p.get('qaUnit');
+    if (su) { var sel = document.getElementById('sunUnit'); if (sel && [].some.call(sel.options, function(o){return o.value===su;})) { sel.value = su; sel.dispatchEvent(new Event('change')); } }
+    var st = p.get('qaSun');
+    if (st) { var r = document.getElementById('sunRange'); if (r) { r.value = st; r.dispatchEvent(new Event('input')); } }
+    var ot = p.get('qaType');
+    if (ot) { var b = document.querySelector('.ov-tt[data-ovtype="' + ot + '"]'); if (b) b.click(); }
+  } catch (e) {}
+})();
+</script>
+
+</body>
+</html>
