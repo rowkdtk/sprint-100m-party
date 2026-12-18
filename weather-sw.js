@@ -3,11 +3,11 @@
    • 캐시 범위: weather.html + 날씨 앱 껍데기(css/weather.css, js/weather.js,
      weather-manifest.json, icons/wx-*.png)만. 같은 사이트의 다른 게임 페이지는
      서비스 워커가 관여하지 않습니다.
-   • 외부 API(Open-Meteo·RainViewer·NOAA·지도 타일 등)는 절대 가로채지 않습니다.
+   • 외부 API(Open-Meteo·기상청 apis.data.go.kr·RainViewer·NOAA·지도 타일 등)는 절대 가로채지 않습니다.
    ============================================================ */
 'use strict';
 
-var CACHE = 'wx-shell-v2.12';
+var CACHE = 'wx-shell-v3.0';
 
 /* 데이터·타일·CDN — 이 서비스 워커가 절대 가로채지도, 캐시하지도 않는 호스트.
    (레이더·타일이 옛 이미지로 고정되거나 API 응답이 캐시되는 사고를 막기 위해 명시한다) */
@@ -15,6 +15,7 @@ var BYPASS_HOSTS = [
   'api.open-meteo.com',
   'air-quality-api.open-meteo.com',
   'geocoding-api.open-meteo.com',
+  'apis.data.go.kr',          /* 기상청(KMA) 단기예보 — BYOK 키의 실황·예보 응답은 캐시하지 않는다 */
   'api.rainviewer.com',
   'tilecache.rainviewer.com',
   'services.swpc.noaa.gov',
@@ -41,8 +42,8 @@ function isWeatherUrl(url) {
 var SHELL = [
   './weather.html',
   './weather-manifest.json',
-  './css/weather.css?v=v2.12',
-  './js/weather.js?v=v2.12',
+  './css/weather.css?v=v3.0',
+  './js/weather.js?v=v3.0',
   './icons/wx-180.png',
   './icons/wx-192.png',
   './icons/wx-512.png'

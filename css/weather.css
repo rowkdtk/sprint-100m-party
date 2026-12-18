@@ -22,6 +22,7 @@
   --ecmwf:#38bdf8;
   --gfs:#a78bfa;
   --jma:#fb923c;
+  --kma:#f472b6;
   --radius:14px;
   --radius-sm:10px;
 }
@@ -299,6 +300,16 @@ em{ font-style:normal; }
 .now-feels{ font-size:12px; color:var(--dim-2); }
 .now-feels b{ color:var(--dim); }
 .now-time{ font-size:11.5px; color:var(--dim-2); margin-top:6px; }
+/* 🇰🇷 기상청 실황 비교 칩 (BYOK 키를 넣었을 때만 보임) */
+.now-kma{
+  display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px 4px;
+  margin-top:8px; padding:4px 10px; max-width:100%;
+  font-size:11px; font-weight:600; line-height:1.45; color:#ffd1e6;
+  background:rgba(244,114,182,.12); border:1px solid rgba(244,114,182,.38);
+  border-radius:12px; word-break:keep-all; overflow-wrap:anywhere;
+}
+.now-kma b{ font-weight:800; color:#fff; }
+.now-kma.is-error{ color:#fecaca; background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.42); }
 
 .now-stats{
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
@@ -332,6 +343,7 @@ em{ font-style:normal; }
 .chip.ecmwf{ color:var(--ecmwf); }
 .chip.gfs{ color:var(--gfs); }
 .chip.jma{ color:var(--jma); }
+.chip.kma{ color:var(--kma); }
 
 .cmp-toolbar{
   display:flex; align-items:center; gap:8px; flex-wrap:wrap;
@@ -402,6 +414,8 @@ em{ font-style:normal; }
 .cmp-table tr.m-ecmwf th.rowhead .dot{ background:var(--ecmwf); }
 .cmp-table tr.m-gfs th.rowhead .dot{ background:var(--gfs); }
 .cmp-table tr.m-jma th.rowhead .dot{ background:var(--jma); }
+.cmp-table tr.m-kma th.rowhead .dot{ background:var(--kma); }
+.cmp-table tr.m-kma th.rowhead{ color:#ffd1e6; }
 .cmp-table th.rowhead .u{ color:var(--dim-2); font-weight:500; font-size:10px; margin-left:4px; }
 .cmp-table tr.group-start > th,
 .cmp-table tr.group-start > td{ border-top:1px solid var(--line); }
@@ -839,6 +853,9 @@ html[data-theme="light"] .seg{ background:#edf4fc; border-color:#c3d5e8; }
 html[data-theme="light"] .seg button{ color:#2c4057; }
 html[data-theme="light"] .seg button.is-active{ background:#cfe4fa; color:#0a3c60; }
 html[data-theme="light"] .chip{ background:#f4f8fd; border-color:#dbe5f0; }
+html[data-theme="light"] .now-kma{ color:#8a2a5c; background:#fdeef6; border-color:#f3c6de; }
+html[data-theme="light"] .now-kma b{ color:#5e1a3d; }
+html[data-theme="light"] .wx-kma-row .wx-btn.accent{ color:#0b5c8a; background:rgba(11,110,168,.10); border-color:rgba(11,110,168,.35); }
 html[data-theme="light"] .cmp-scroll{ background:#fff; border-color:#dbe5f0; }
 html[data-theme="light"] .cmp-table thead th{ background:#eef5fc; color:#4a637c; }
 html[data-theme="light"] .cmp-table thead tr.dayrow th{ background:#e1edfa; color:#1e3245; }
@@ -933,6 +950,7 @@ html[data-theme="light"] .verdict-best:empty{ display:none; }
 .now-desc{ font-size:13.5px; }
 .now-feels{ font-size:11.5px; }
 .now-time{ font-size:10.5px; margin-top:4px; }
+.now-kma{ font-size:10.5px; margin-top:6px; padding:3px 8px; }
 .now-stats{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .now-stats li{ padding:6px 7px; border-radius:9px; }
 .now-stats .k{ font-size:9.5px; line-height:1.2; letter-spacing:0; }
@@ -1003,6 +1021,19 @@ body.is-modal{ overflow:hidden; }
 .wx-modal .wx-suggest{ top:42px; }
 .wx-set-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px dashed var(--line-soft); }
 .wx-set-row:last-of-type{ border-bottom:0; }
+/* 🇰🇷 기상청(KMA) API 키 — BYOK 입력칸 */
+.wx-set-row.wx-set-kma{ display:block; }
+.wx-kma-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.wx-set-label em{ font-size:10px; font-weight:600; color:var(--dim-2); margin-left:4px; }
+.wx-kma-state{ font-size:10px; font-weight:700; color:var(--dim-2); flex:none; white-space:nowrap; }
+.wx-kma-state.is-on{ color:var(--green); }
+.wx-kma-state.is-err{ color:var(--red); }
+.wx-kma-row{ display:flex; gap:6px; align-items:center; }
+.wx-kma-row .wx-input{ flex:1 1 auto; min-width:0; height:34px; font-size:12px; padding:0 9px; }
+.wx-kma-row .wx-btn{ flex:none; height:34px; padding:0 10px; font-size:11.5px; border-radius:9px; }
+.wx-kma-row .wx-btn.accent{ color:#c8ecff; background:rgba(56,189,248,.13); border-color:rgba(56,189,248,.42); }
+.wx-kma-row .wx-btn.accent:hover{ background:rgba(56,189,248,.22); border-color:rgba(56,189,248,.6); }
+.wx-set-kma .wx-set-note{ margin-top:6px; }
 .wx-set-label{ font-size:12.5px; font-weight:700; color:var(--dim); flex:none; }
 .wx-set-row .seg{ flex:none; flex-wrap:nowrap; }
 .wx-set-row .seg button{ flex:0 0 auto; min-width:44px; padding:6px 9px; font-size:11.5px; white-space:nowrap; }

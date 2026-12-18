@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>🌦️ 진주 날씨 &amp; 드론 비행 대시보드</title>
-  <meta name="description" content="진주 날씨를 ECMWF·GFS·JMA 3모델로 1시간 단위 비교하고, DJI Air 3 비행 가능 여부를 판정하는 대시보드.">
+  <meta name="description" content="진주 날씨를 ECMWF·GFS·JMA 3모델로 1시간 단위 비교하고, 내 기상청(KMA) API 키를 넣으면 4대 모델 비교와 실황까지 보여 주며, DJI Air 3 비행 가능 여부를 판정하는 대시보드.">
   <meta name="theme-color" content="#0b1220" id="meta-theme">
   <meta name="color-scheme" content="dark light" id="meta-scheme">
 
@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/wx-192.png">
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/weather.css?v=v2.12">
+  <link rel="stylesheet" href="css/weather.css?v=v3.0">
   <script>
     /* 테마 선(先)적용 — 라이트 모드에서 첫 페인트가 깜빡이지 않게 */
     try {
@@ -59,7 +59,7 @@
     <nav class="wx-tabs" role="tablist" aria-label="화면 선택">
       <button class="wx-tab is-active" id="tab-btn-daily" type="button" role="tab"
               aria-selected="true" aria-controls="panel-daily" data-tab="daily">
-        🌦️ 일상 날씨 <span class="tab-sub">3모델 비교</span>
+        🌦️ 일상 날씨 <span class="tab-sub" id="tab-sub-daily">3모델 비교</span>
       </button>
       <button class="wx-tab" id="tab-btn-drone" type="button" role="tab"
               aria-selected="false" aria-controls="panel-drone" data-tab="drone">
@@ -97,6 +97,7 @@
             </div>
           </div>
           <p class="now-time" id="cur-time">—</p>
+          <p class="now-kma" id="cur-kma" hidden></p>
         </div>
         <ul class="now-stats">
           <li><span class="k">풍속</span><b class="v" id="cur-wind">—</b></li>
@@ -115,9 +116,10 @@
         <header class="card-head">
           <div>
             <h2 id="cmp-title">3대 기상 모델 1시간 비교</h2>
-            <p class="card-sub">항목을 고르면 <b>같은 시각의 세 모델</b>이 바로 위아래로 붙어 비교됩니다</p>
+            <p class="card-sub" id="cmp-sub">항목을 고르면 <b>같은 시각의 세 모델</b>이 바로 위아래로 붙어 비교됩니다</p>
           </div>
           <div class="cmp-legend" aria-label="모델 색상">
+            <span class="chip kma" id="chip-kma" hidden>🇰🇷 KMA <em>기상청 5km</em></span>
             <span class="chip ecmwf">ECMWF <em>유럽 9km</em></span>
             <span class="chip gfs">GFS <em>미국 NOAA</em></span>
             <span class="chip jma">JMA <em>일본 5+20km</em></span>
@@ -130,7 +132,7 @@
           <span class="cmp-hint" id="cmp-status">모델 데이터를 불러오는 중…</span>
         </div>
 
-        <div class="cmp-scroll" id="cmp-table-wrap" tabindex="0" aria-label="3모델 1시간 비교 표 (좌우로 스크롤)">
+        <div class="cmp-scroll" id="cmp-table-wrap" tabindex="0" aria-label="기상 모델 1시간 비교 표 (좌우로 스크롤)">
           <table class="cmp-table" id="cmp-table">
             <thead></thead>
             <tbody></tbody>
@@ -263,6 +265,7 @@
     <footer class="wx-footer">
       <p>
         데이터 <b>Open-Meteo</b>(ECMWF IFS 9km · GFS · JMA MSM 5km+GSM 20km) · <b>Open-Meteo 대기질</b>(PM10·PM2.5·UV) ·
+        <b>기상청(KMA)</b> 단기예보(내 API 키 등록 시) ·
         <b>RainViewer</b> 레이더 · <b>NOAA SWPC</b> Kp · 역지오코딩 <b>BigDataCloud</b> ·
         지도 © <b>Esri</b> (Dark/Light Gray Base · Reference)
       </p>
@@ -352,6 +355,19 @@
             <span class="wx-switch-label" id="auto-gps-label">꺼짐</span>
           </label>
         </div>
+        <div class="wx-set-row wx-set-kma">
+          <div class="wx-kma-head">
+            <label class="wx-set-label" for="kma-key">🇰🇷 기상청(KMA) API 키 <em>내 폰에만 저장</em></label>
+            <span class="wx-kma-state" id="kma-state">미등록</span>
+          </div>
+          <div class="wx-kma-row">
+            <input id="kma-key" class="wx-input" type="password" autocomplete="off" autocapitalize="off"
+                   spellcheck="false" placeholder="공공데이터포털 인증키(Decoding) 붙여넣기">
+            <button id="kma-save" class="wx-btn accent" type="button">저장·적용</button>
+            <button id="kma-del" class="wx-btn ghost" type="button">삭제</button>
+          </div>
+          <p class="wx-set-note" id="kma-note">공공데이터포털 기상청_단기예보 Decoding 키 입력 시 기상청 실황과 예보가 추가됩니다</p>
+        </div>
         <p class="wx-set-note">바람 단위는 비교표·드론 판정에 모두 적용됩니다. 위치 권한을 허용하면 📍 버튼으로 언제든 현재 위치를 조회할 수 있어요.</p>
       </div>
       <div class="wx-modal-foot">
@@ -361,7 +377,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/weather.js?v=v2.12"></script>
+  <script src="js/weather.js?v=v3.0"></script>
   <script>
     // PWA: 홈 화면 추가 + 앱 껍데기 오프라인 캐시 (외부 API는 가로채지 않음)
     if ('serviceWorker' in navigator) {

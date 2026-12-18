@@ -1,7 +1,7 @@
 {
   "name": "진주 날씨 & 드론 비행",
   "short_name": "날씨·드론",
-  "description": "ECMWF·GFS·JMA 3모델 1시간 비교와 DJI Air 3 비행 판정을 한 화면에서 보는 대시보드.",
+  "description": "ECMWF·GFS·JMA 3모델(+내 키 등록 시 기상청 KMA 4모델) 1시간 비교와 DJI Air 3 비행 판정을 한 화면에서 보는 대시보드.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./weather.html",
