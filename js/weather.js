@@ -780,7 +780,7 @@
       return;
     }
     var bits = [];
-    if (o.t1h != null) bits.push('실황 <b>' + num(o.t1h, 1) + '℃</b>');
+    if (o.t1h != null) bits.push('<b>' + num(o.t1h, 1) + '℃</b>');
     if (o.reh != null) bits.push('습도 <b>' + Math.round(o.reh) + '%</b>');
     if (o.wsd != null) bits.push('바람 <b>' + windNum(o.wsd) + ' ' + windUnitLabel() + '</b>');
     if (o.rn1 != null && o.rn1 > 0) bits.push('강수 <b>' + num(o.rn1, 1) + ' mm</b>');
