@@ -17,12 +17,19 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/wx-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/wx-192.png">
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/weather.css?v=v3.0">
+  <!-- Leaflet 1.9.4 — unpkg에서 내려받은 파일의 SHA-256(SRI). crossorigin 없으면 SRI 검증이 거부된다 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/weather.css?v=v3.1">
   <script>
     /* 테마 선(先)적용 — 라이트 모드에서 첫 페인트가 깜빡이지 않게 */
     try {
-      if (localStorage.getItem('wx.theme.v2') === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      if (localStorage.getItem('wx.theme.v2') === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        /* V3.1: black-translucent는 상태바 글자를 흰색으로 강제 → 라이트 배경에서 안 보임. 라이트면 default로 */
+        var sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (sb) sb.setAttribute('content', 'default');
+      }
     } catch (e) {}
   </script>
 </head>
@@ -72,15 +79,6 @@
     <!-- ======================= 탭 1: 일상 날씨 ======================= -->
     <main id="panel-daily" class="wx-panel is-active" role="tabpanel" aria-labelledby="tab-btn-daily">
 
-      <section class="wx-card wx-consensus" aria-labelledby="con-title">
-        <div class="con-head">
-          <h2 id="con-title">3모델 한 줄 합의 <span class="con-range">앞으로 12시간</span></h2>
-          <span class="con-badge" id="con-badge">—</span>
-        </div>
-        <p class="con-main" id="con-main">모델 데이터를 불러오는 중…</p>
-        <p class="con-diff" id="con-diff"></p>
-      </section>
-
       <section class="wx-card wx-now" aria-labelledby="now-title">
         <h2 class="sr-only" id="now-title">현재 날씨 요약</h2>
         <div class="now-main">
@@ -110,6 +108,15 @@
           <li class="air"><span class="k">초미세먼지 PM2.5</span><b class="v" id="cur-pm25">—</b></li>
           <li class="air"><span class="k">자외선 UV</span><b class="v" id="cur-uv">—</b></li>
         </ul>
+      </section>
+
+      <section class="wx-card wx-consensus" aria-labelledby="con-title">
+        <div class="con-head">
+          <h2 id="con-title">3모델 한 줄 합의 <span class="con-range">앞으로 12시간</span></h2>
+          <span class="con-badge" id="con-badge">—</span>
+        </div>
+        <p class="con-main" id="con-main">모델 데이터를 불러오는 중…</p>
+        <p class="con-diff" id="con-diff"></p>
       </section>
 
       <section class="wx-card" aria-labelledby="cmp-title">
@@ -175,6 +182,16 @@
     <!-- ======================= 탭 2: 드론 비행 ======================= -->
     <main id="panel-drone" class="wx-panel" role="tabpanel" aria-labelledby="tab-btn-drone" hidden>
 
+      <!-- V3.1: 드론 탭 상단 빠른 바람 단위 스위치 — ⚙️ 설정 모달 스위치와 동기화 -->
+      <div class="drone-unitbar">
+        <span class="wx-set-label">바람 단위</span>
+        <div class="seg unit" id="drone-unit-switch" role="group" aria-label="드론 탭 바람 단위 빠른 전환">
+          <button type="button" data-unit="ms" class="is-active" aria-pressed="true">m/s</button>
+          <button type="button" data-unit="kt" aria-pressed="false">kt</button>
+          <button type="button" data-unit="both" aria-pressed="false">동시</button>
+        </div>
+      </div>
+
       <section class="wx-card verdict-card" id="verdict-card" data-level="good" aria-labelledby="verdict-title">
         <div class="verdict-head">
           <div class="verdict-badge" id="verdict-badge">🟢</div>
@@ -197,7 +214,7 @@
 
         <ul class="verdict-reasons" id="verdict-reasons"></ul>
         <p class="verdict-best" id="verdict-best"></p>
-        <p class="verdict-base">기준: DJI Air 3 내풍 한계 12 m/s · 기온·습도·이슬점·시정은 ECMWF(없으면 GFS·JMA), 바람·돌풍·강수·CAPE·날씨코드는 3모델 중 <b>더 위험한 값(보수적)</b></p>
+        <p class="verdict-base">기준: DJI Air 3 내풍 한계 12 m/s · 기온·습도·이슬점·시정은 ECMWF(없으면 GFS·JMA), 바람·돌풍·강수·CAPE·날씨코드는 3모델 중 <b>더 위험한 값(보수적)</b> · <b>현재 시각</b> 판정에는 기상청 초단기실황(등록 시)을 <b>안전망</b>으로 함께 반영</p>
       </section>
 
       <p class="wx-airwarn" role="note">
@@ -264,7 +281,7 @@
 
     <footer class="wx-footer">
       <p>
-        데이터 <b>Open-Meteo</b>(ECMWF IFS 9km · GFS · JMA MSM 5km+GSM 20km) · <b>Open-Meteo 대기질</b>(PM10·PM2.5·UV) ·
+        데이터 <b>Open-Meteo</b>(ECMWF IFS 9km · GFS · JMA 5km+20km) · <b>Open-Meteo 대기질</b>(PM10·PM2.5·UV) ·
         <b>기상청(KMA)</b> 단기예보(내 API 키 등록 시) ·
         <b>RainViewer</b> 레이더 · <b>NOAA SWPC</b> Kp · 역지오코딩 <b>BigDataCloud</b> ·
         지도 © <b>Esri</b> (Dark/Light Gray Base · Reference)
@@ -342,8 +359,8 @@
         <div class="wx-set-row">
           <span class="wx-set-label">바람 단위</span>
           <div class="seg unit" id="unit-switch" role="group" aria-label="바람 단위 선택">
-            <button type="button" data-unit="both" class="is-active" aria-pressed="true">동시</button>
-            <button type="button" data-unit="ms" aria-pressed="false">m/s</button>
+            <button type="button" data-unit="both" aria-pressed="false">동시</button>
+            <button type="button" data-unit="ms" class="is-active" aria-pressed="true">m/s</button>
             <button type="button" data-unit="kt" aria-pressed="false">kt</button>
           </div>
         </div>
@@ -376,8 +393,9 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/weather.js?v=v3.0"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script src="js/weather.js?v=v3.1"></script>
   <script>
     // PWA: 홈 화면 추가 + 앱 껍데기 오프라인 캐시 (외부 API는 가로채지 않음)
     if ('serviceWorker' in navigator) {

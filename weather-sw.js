@@ -7,7 +7,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'wx-shell-v3.0';
+var CACHE = 'wx-shell-v3.1';
 
 /* 데이터·타일·CDN — 이 서비스 워커가 절대 가로채지도, 캐시하지도 않는 호스트.
    (레이더·타일이 옛 이미지로 고정되거나 API 응답이 캐시되는 사고를 막기 위해 명시한다) */
@@ -29,8 +29,8 @@ function isWeatherUrl(url) {
   if (url.origin !== self.location.origin) return false;
   var p = url.pathname;
   if (p.indexOf('/sprint-100m-party/') !== 0) return false;
+  // V3.1: 서비스 워커 스스로(weather-sw.js)는 가로채지 않는다 — 새 워커 스크립트 갱신을 막지 않게
   return /\/weather\.html$/.test(p) ||
-    /\/weather-sw\.js$/.test(p) ||
     /\/weather-manifest\.json$/.test(p) ||
     /\/css\/weather\.css$/.test(p) ||
     /\/js\/weather\.js$/.test(p) ||
@@ -42,8 +42,8 @@ function isWeatherUrl(url) {
 var SHELL = [
   './weather.html',
   './weather-manifest.json',
-  './css/weather.css?v=v3.0',
-  './js/weather.js?v=v3.0',
+  './css/weather.css?v=v3.1',
+  './js/weather.js?v=v3.1',
   './icons/wx-180.png',
   './icons/wx-192.png',
   './icons/wx-512.png'
@@ -85,15 +85,18 @@ self.addEventListener('fetch', function (event) {
   if (!isWeatherUrl(url)) return;
 
   // weather.html 문서는 네트워크 우선 — 최신본을 보여주고, 끊겼을 때만 캐시로 폴백.
+  // V3.1: ?v=·utm 등 쿼리가 붙은 주소로 들어와도 캐시 키는 쿼리 없는 './weather.html' 하나로 정규화한다.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put('./weather.html', copy); });
+        }
         return res;
       }).catch(function () {
-        return caches.match(req, { ignoreSearch: true }).then(function (hit) {
-          return hit || caches.match('./weather.html');
+        return caches.match('./weather.html').then(function (hit) {
+          return hit || caches.match(req, { ignoreSearch: true });
         });
       })
     );

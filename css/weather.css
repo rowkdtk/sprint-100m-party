@@ -29,7 +29,7 @@
 
 *,*::before,*::after{ box-sizing:border-box; }
 
-html{ -webkit-text-size-adjust:100%; }
+html{ -webkit-text-size-adjust:100%; background:#0a0f1a; }
 
 body.wx-page{
   margin:0;
@@ -309,6 +309,8 @@ em{ font-style:normal; }
   border-radius:12px; word-break:keep-all; overflow-wrap:anywhere;
 }
 .now-kma b{ font-weight:800; color:#fff; }
+.now-kma .kma-time{ font-weight:700; opacity:.9; }
+.now-kma .kma-diff{ font-weight:800; color:#ffe08a; }
 .now-kma.is-error{ color:#fecaca; background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.42); }
 
 .now-stats{
@@ -783,6 +785,7 @@ em{ font-style:normal; }
    ============================================================ */
 
 html[data-theme="light"]{
+  background:#eef3fa;
   --bg:#eef3fa;
   --bg-grad:#e7eefa;
   --card:#ffffff;
@@ -855,6 +858,7 @@ html[data-theme="light"] .seg button.is-active{ background:#cfe4fa; color:#0a3c6
 html[data-theme="light"] .chip{ background:#f4f8fd; border-color:#dbe5f0; }
 html[data-theme="light"] .now-kma{ color:#8a2a5c; background:#fdeef6; border-color:#f3c6de; }
 html[data-theme="light"] .now-kma b{ color:#5e1a3d; }
+html[data-theme="light"] .now-kma .kma-diff{ color:#8a1f4e; }
 html[data-theme="light"] .wx-kma-row .wx-btn.accent{ color:#0b5c8a; background:rgba(11,110,168,.10); border-color:rgba(11,110,168,.35); }
 html[data-theme="light"] .cmp-scroll{ background:#fff; border-color:#dbe5f0; }
 html[data-theme="light"] .cmp-table thead th{ background:#eef5fc; color:#4a637c; }
@@ -1040,6 +1044,12 @@ body.is-modal{ overflow:hidden; }
 .wx-set-note{ font-size:10.5px; color:var(--dim-2); line-height:1.55; }
 .wx-modal .wx-btn.tiny{ height:24px; padding:0 8px; font-size:11px; border-radius:99px; }
 .wx-modal .fav-chip .fav-go{ font-size:12px; }
+
+/* ---- V3.1: 드론 탭 상단 바람 단위 빠른 스위치 ---- */
+.drone-unitbar{ display:flex; align-items:center; justify-content:flex-end; gap:8px; margin:0 2px; }
+.drone-unitbar .wx-set-label{ flex:none; font-size:11px; color:var(--dim-2); }
+.drone-unitbar .seg button{ padding:5px 10px; font-size:11.5px; }
+html[data-theme="light"] .drone-unitbar .seg button.is-active{ color:#0a3c60; }
 
 /* ---- 라이트 모드 보정 ---- */
 html[data-theme="light"] .wx-placebtn,
