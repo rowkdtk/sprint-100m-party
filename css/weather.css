@@ -1092,6 +1092,8 @@ html[data-theme="light"] .wx-quick-btn.is-active{ background:linear-gradient(180
 .wx-dot[data-state="on"]{ background:#34d399; }
 .wx-dot[data-state="err"]{ background:#f87171; }
 .wx-dot[data-state="loading"]{ background:#38bdf8; animation:wxDotPulse 1s ease-in-out infinite; }
+.wx-dot[data-state="warn"]{ background:#fb923c; }
+.wx-dot[data-state="idle"]{ background:#94a3b8; }
 @keyframes wxDotPulse{ 0%,100%{ opacity:.3; } 50%{ opacity:1; } }
 html[data-theme="light"] .wx-dot{ border-color:#fff; }
 
@@ -1107,6 +1109,40 @@ html[data-theme="light"] .wx-dot{ border-color:#fff; }
 .kma-badge[data-state="loading"]{ color:#bfe9ff; border-color:rgba(56,189,248,.4); background:rgba(56,189,248,.08); }
 .kma-badge[data-state="on"]{ color:var(--green); border-color:rgba(52,211,153,.45); background:rgba(52,211,153,.10); }
 .kma-badge[data-state="err"]{ color:#fecaca; border-color:rgba(248,113,113,.5); background:rgba(248,113,113,.12); }
+/* V3.3: 부분 실패(일부만 수신) · 대기 상태 */
+.kma-badge[data-state="warn"]{ color:#fed7aa; border-color:rgba(251,146,60,.55); background:rgba(251,146,60,.14); }
+.kma-badge[data-state="idle"]{ color:#cbd5e1; border-color:rgba(148,163,184,.45); background:rgba(148,163,184,.10); }
+
+/* V3.3: 메인 카드 상단 컴팩트 상태 칩 — kma-badge와 같은 상태를 쓰지만 더 작게 */
+.now-kma-chip{
+  appearance:none; cursor:pointer; font:inherit; font-size:9.5px; font-weight:800;
+  padding:2px 7px; border-radius:999px; border:1px solid var(--line);
+  background:#0d1727; color:var(--dim); white-space:nowrap; line-height:1.35;
+  flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+}
+.now-kma-chip:hover{ border-color:#2c4165; color:var(--txt); }
+.now-kma-chip[data-state="off"]{ color:#ffd48a; border-color:rgba(251,191,36,.45); background:rgba(251,191,36,.10); }
+.now-kma-chip[data-state="warn"]{ color:#fed7aa; border-color:rgba(251,146,60,.55); background:rgba(251,146,60,.14); }
+.now-kma-chip[data-state="err"]{ color:#fecaca; border-color:rgba(248,113,113,.5); background:rgba(248,113,113,.12); }
+.now-kma-chip[data-state="idle"]{ color:#cbd5e1; border-color:rgba(148,163,184,.45); background:rgba(148,163,184,.10); }
+html[data-theme="light"] .now-kma-chip[data-state="off"]{ color:#7a4a00; }
+html[data-theme="light"] .now-kma-chip[data-state="warn"]{ color:#8a3b00; }
+html[data-theme="light"] .now-kma-chip[data-state="err"]{ color:#9b1c1c; }
+html[data-theme="light"] .now-kma-chip[data-state="idle"]{ color:#3a4a5e; }
+html[data-theme="light"] .kma-badge[data-state="warn"]{ color:#8a3b00; }
+html[data-theme="light"] .kma-badge[data-state="idle"]{ color:#3a4a5e; }
+
+/* V3.3: 짧은 안내 토스트 */
+.wx-toast{
+  position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:120; max-width:calc(100vw - 32px); width:max-content;
+  padding:10px 14px; border-radius:12px;
+  background:#101d31; color:#eaf4ff; border:1px solid rgba(56,189,248,.45);
+  box-shadow:0 10px 30px rgba(0,0,0,.45);
+  font-size:12px; font-weight:600; line-height:1.45; word-break:keep-all; overflow-wrap:break-word;
+  text-align:center; pointer-events:none;
+}
+html[data-theme="light"] .wx-toast{ background:#fff; color:#0a1c2e; border-color:#9cc7ea; box-shadow:0 10px 30px rgba(15,40,70,.25); }
 
 /* ---- 현재 카드: KMA 메인이면 칩은 ECMWF 참고 비교 ---- */
 .now-kma.is-ref{ color:#bfe9ff; background:rgba(56,189,248,.10); border-color:rgba(56,189,248,.32); }
@@ -1137,4 +1173,13 @@ html[data-theme="light"] .wx-pwa-note b{ color:#4a3200; }
   .wx-modal-card{ border-radius:18px; max-height:82vh; }
   .seg.cmp-metrics button{ font-size:12px; }
   .cmp-table td,.cmp-table thead th.hourcol{ width:54px; min-width:54px; }
+}
+
+/* V3.3: 360px 이하 좁은 폰 — 동네 칩 여백·글자를 살짝 줄여 한 줄 유지 */
+@media (max-width:375px){
+  .wx-quick{ gap:4px; }
+  .wx-quick-btn{ padding:0 4px; font-size:11px; letter-spacing:-.3px; }
+  .now-model{ font-size:10px; padding:2px 7px; }
+  .now-kma-chip{ font-size:9px; padding:2px 6px; }
+  .now-rise{ font-size:10px; }
 }

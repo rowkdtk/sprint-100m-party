@@ -20,7 +20,7 @@
   <!-- Leaflet 1.9.4 — unpkg에서 내려받은 파일의 SHA-256(SRI). crossorigin 없으면 SRI 검증이 거부된다 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/weather.css?v=v3.2">
+  <link rel="stylesheet" href="css/weather.css?v=v3.3">
   <script>
     /* 테마 선(先)적용 — 라이트 모드에서 첫 페인트가 깜빡이지 않게 */
     try {
@@ -97,6 +97,9 @@
         <div class="now-main">
           <div class="now-head">
             <span class="now-model" id="now-model">ECMWF 기준 · 현재</span>
+            <!-- V3.3: 미연결·오류·부분실패·대기 때 한눈에 누를 수 있는 컴팩트 상태 칩(compare 카드 kma-badge와 동기화) -->
+            <button id="now-kma-chip" class="now-kma-chip" type="button" data-state="off" hidden
+                    title="기상청 키 상태 — 눌러서 설정 열기" aria-label="기상청 키 상태 — 눌러서 설정 열기">🇰🇷 KMA 미연결</button>
             <span class="now-rise" id="cur-rise">—</span>
           </div>
           <div class="now-temp-row">
@@ -112,11 +115,11 @@
         </div>
         <ul class="now-stats">
           <li><span class="k">풍속</span><b class="v" id="cur-wind">—</b></li>
-          <li><span class="k">돌풍</span><b class="v" id="cur-gust">—</b></li>
+          <li><span class="k" id="lbl-gust">돌풍</span><b class="v" id="cur-gust">—</b></li>
           <li><span class="k">풍향</span><b class="v" id="cur-dir">—</b></li>
           <li><span class="k">습도</span><b class="v" id="cur-hum">—</b></li>
-          <li><span class="k">강수</span><b class="v" id="cur-precip">—</b></li>
-          <li><span class="k">구름</span><b class="v" id="cur-cloud">—</b></li>
+          <li><span class="k" id="lbl-precip">강수</span><b class="v" id="cur-precip">—</b></li>
+          <li><span class="k" id="lbl-cloud">구름</span><b class="v" id="cur-cloud">—</b></li>
           <li class="air"><span class="k">미세먼지 PM10</span><b class="v" id="cur-pm10">—</b></li>
           <li class="air"><span class="k">초미세먼지 PM2.5</span><b class="v" id="cur-pm25">—</b></li>
           <li class="air"><span class="k">자외선 UV</span><b class="v" id="cur-uv">—</b></li>
@@ -313,6 +316,9 @@
     </footer>
   </div>
 
+  <!-- V3.3: 해외 지역 KMA 칩 클릭 등 짧은 안내 토스트 -->
+  <div class="wx-toast" id="wx-toast" role="status" aria-live="polite" hidden></div>
+
   <!-- ======================= 모달: 지역 선택 ======================= -->
   <div class="wx-modal" id="loc-modal" hidden role="dialog" aria-modal="true" aria-labelledby="loc-modal-title">
     <div class="wx-modal-bg" data-close="loc"></div>
@@ -412,7 +418,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-  <script src="js/weather.js?v=v3.2"></script>
+  <script src="js/weather.js?v=v3.3"></script>
   <script>
     // PWA: 홈 화면 추가 + 앱 껍데기 오프라인 캐시 (외부 API는 가로채지 않음)
     if ('serviceWorker' in navigator) {
