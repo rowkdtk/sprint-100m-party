@@ -12,6 +12,8 @@
    V3.1: WMO 68(비/눈) 반영, KMA 03 NO_DATA 직전 발표 폴백·비-JSON 일시 장애 구분·격자 캐시(실황 10분/예보 20분),
          합의 4모델(실황 반영), 드론 판정 KMA 실황 안전망·착빙 경고·일몰 슬롯 경고·타임라인 동기화,
          BYOK 키를 클로저에만 보관(state 비노출), HTTP 4xx 재시도 제외, 현재 카드 우선 배치, Leaflet SRI
+   V3.2: 현재 카드 메인 기준을 기상청 초단기실황(KMA) 우선으로 + 체감온도 기상청 공식 직접 계산,
+         동네 바로가기 칩 5곳(하대동·생비량면·시천면·산청읍·신안면), KMA 키 연결 상태 배지·저장소 분리 안내
    ============================================================ */
 (function () {
   'use strict';
@@ -52,7 +54,8 @@
     }
   };
 
-  var FAV_KEY = 'wx.favs.v1';
+  var FAV_KEY = 'wx.favs.v2';
+  var FAV_KEY_LEGACY = 'wx.favs.v1';
   var LAST_KEY = 'wx.lastLoc.v1';
   var AUTO_KEY = 'wx.autoGps.v1';
   var UNIT_KEY = 'wx.windUnit.v2';
@@ -67,11 +70,16 @@
   var KP_TTL = 30 * 60 * 1000;          // Kp 메모리 캐시 30분
   var AIR3_LIMIT = 12;                  // DJI Air 3 내풍 한계 m/s
 
+  /* V3.2: 기본 즐겨찾기 = 사용자 실제 생활 동네 5곳 (행정복지센터 좌표, maps/Google·Kakao 검증 2026-12-27) */
   var DEFAULT_FAVS = [
-    { name: '진주(초전·하대동)', lat: 35.1802, lon: 128.1076 },
-    { name: '사천/삼천포', lat: 34.9370, lon: 128.0710 },
-    { name: '남해', lat: 34.8375, lon: 127.8925 }
+    { name: '하대동', lat: 35.1894, lon: 128.1274 },
+    { name: '생비량면', lat: 35.3449, lon: 128.0451 },
+    { name: '시천면', lat: 35.2784, lon: 127.8406 },
+    { name: '산청읍', lat: 35.4141, lon: 127.8776 },
+    { name: '신안면', lat: 35.3035, lon: 127.9734 }
   ];
+  /* V3.1 이하 기본 즐겨찾기(옛 저장값 마이그레이션 판별용) */
+  var LEGACY_DEFAULT_FAVS = ['진주(초전·하대동)', '사천/삼천포', '남해'];
 
   var VARS = [
     'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'dew_point_2m',
@@ -81,13 +89,22 @@
     'wind_speed_80m', 'wind_speed_120m', 'wind_direction_80m', 'wind_direction_120m'
   ];
 
+  /* V3.2: 동네 5곳은 각 행정복지센터(면사무소) 좌표로 검증한 값(2026-12-27, Google/Kakao Maps).
+     기상청 LCC 5km 격자: 하대동 81,75 · 생비량면 79,79 · 시천면 76,77 · 산청읍 76,80 · 신안면 78,78 */
   var PRESETS = {
+    hadae:         { name: '하대동', lat: 35.1894, lon: 128.1274 },
+    saengbiryang:  { name: '생비량면', lat: 35.3449, lon: 128.0451 },
+    sicheon:       { name: '시천면', lat: 35.2784, lon: 127.8406 },
+    sancheongeup:  { name: '산청읍', lat: 35.4141, lon: 127.8776 },
+    sinan:         { name: '신안면', lat: 35.3035, lon: 127.9734 },
+    /* 아래는 위치 선택 모달의 '빠른 지역'·검색·호환용 기존 프리셋 */
     jinju:   { name: '진주(초전·하대동)', lat: 35.1802, lon: 128.1076 },
     sacheon: { name: '사천/삼천포', lat: 34.9370, lon: 128.0710 },
     namhae:  { name: '남해', lat: 34.8375, lon: 127.8925 },
     sancheon:{ name: '산청', lat: 35.4150, lon: 127.8730 },
     seoul:   { name: '서울', lat: 37.5665, lon: 126.9780 }
   };
+  var QUICK_IDS = ['hadae', 'saengbiryang', 'sicheon', 'sancheongeup', 'sinan'];
 
   /* 모델 슬러그 — 2026-12-18 curl 실측:
      · ecmwf_ifs  → 격자 35.1845/128.1122(0.09°≈9km), 96시간 전부 채워짐 (ecmwf_ifs025는 0.25°≈25km)
@@ -129,10 +146,10 @@
   /* ---------------- 상태 ---------------- */
 
   var state = {
-    locId: 'jinju',
-    name: PRESETS.jinju.name,
-    lat: PRESETS.jinju.lat,
-    lon: PRESETS.jinju.lon,
+    locId: 'hadae',
+    name: PRESETS.hadae.name,
+    lat: PRESETS.hadae.lat,
+    lon: PRESETS.hadae.lon,
     maps: null,          // 모델 원본(ecmwf/gfs/jma) — 시각이 바뀌면 여기서 시계열을 다시 만든다
     series: [],          // 72시간 병합 시계열
     current: null,       // current + daily
@@ -482,6 +499,119 @@
     state.kmaError = null;
   }
 
+  /* V3.2: 메인 현재 카드를 기상청 초단기실황 기준으로 보여 줄 수 있는 상태인가 */
+  function hasKmaMain() {
+    return !!(kmaApiKey && state.kmaObs && state.kmaObs.t1h != null);
+  }
+
+  /* Stull(2011) 습구온도 추정식 — 기상청 여름철 체감온도 산출에 사용 (기온 ℃ · 상대습도 %) */
+  function twbStull(t, rh) {
+    var r = Math.max(0, Math.min(100, Number(rh)));
+    return t * Math.atan(0.151977 * Math.sqrt(r + 8.313659)) +
+      Math.atan(t + r) - Math.atan(r - 1.676331) +
+      0.00391838 * Math.pow(r, 1.5) * Math.atan(0.023101 * r) - 4.686035;
+  }
+
+  /* V3.2: 기상청 체감온도 직접 계산 (관측 기온 ℃ · 풍속 m/s · 습도 %)
+     · 기온 10℃ 이하 → 겨울철 체감온도(풍속냉각)식. 풍속 4.8km/h(≈1.3m/s) 미만이면 기온 그대로.
+     · 기온 10℃ 초과 → 기상청 여름철 체감온도식(Stull 습구온도 Tw). 습도가 없으면 null → ECMWF 보완.
+     · 기상청 표출 규칙대로 산출값이 기온보다 더울 때는 기온으로 자른다. */
+  function kmaFeelsLike(t, wsdMs, rh) {
+    if (t == null || isNaN(t)) return null;
+    var ta = Number(t);
+    if (ta <= 10) {
+      var vKmh = (wsdMs != null && !isNaN(wsdMs)) ? Math.max(0, Number(wsdMs)) * 3.6 : 0;
+      if (vKmh < 4.8) {
+        return { value: ta, mode: 'calm', label: '기상청 기준: 기온 ' + num(ta, 1) + '℃·풍속 4.8km/h 미만 → 기온 그대로' };
+      }
+      var p = Math.pow(vKmh, 0.16);
+      var wct = 13.12 + 0.6215 * ta - 11.37 * p + 0.3965 * p * ta;
+      if (wct > ta) wct = ta;
+      return { value: wct, mode: 'winter', label: '기상청 겨울철 체감온도 공식 (기온 ' + num(ta, 1) + '℃ · 풍속 ' + num(vKmh, 1) + 'km/h)' };
+    }
+    if (rh == null || isNaN(rh)) return null;
+    var rhN = Math.max(0, Math.min(100, Number(rh)));
+    var tw = twbStull(ta, rhN);
+    var at = -0.2442 + 0.55399 * tw + 0.45535 * ta - 0.0022 * tw * tw + 0.00278 * tw * ta + 3.0;
+    if (at < ta) at = ta;
+    return { value: at, mode: 'summer', label: '기상청 여름철 체감온도 공식 (Stull 습구온도 · 습도 ' + Math.round(rhN) + '%)' };
+  }
+
+  /* 직전/현재 시각에 해당하는 KMA 예보 맵 항목 (실황 발표 시각 기준, 없으면 가장 가까운 다음 시각) */
+  function kmaMapEntryNow() {
+    var m = state.kmaMap;
+    if (!m) return null;
+    var n = kstNow();
+    var key = n.date + 'T' + pad2(n.hh) + ':00';
+    if (m[key]) return m[key];
+    var o = state.kmaObs;
+    if (o && o.kst) {
+      var mt = String(o.kst).match(/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);
+      if (mt) {
+        var yNow = Number(n.date.slice(0, 4));
+        for (var dy = 0; dy <= 1; dy++) {
+          var yy = String(yNow - dy);
+          var k2 = yy + '-' + pad2(Number(mt[1])) + '-' + pad2(Number(mt[2])) + 'T' + pad2(Number(mt[3])) + ':00';
+          if (m[k2]) return m[k2];
+        }
+      }
+    }
+    var keys = Object.keys(m).sort();
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] >= key) return m[keys[i]];
+    }
+    return keys.length ? m[keys[keys.length - 1]] : null;
+  }
+
+  /* V3.2: 현재 날씨 코드 — 실황 강수형태(pty) 우선 → 실황이 '강수 없음(0)'이면 같은 시각 KMA 예보의 SKY
+     → KMA 예보 코드 → ECMWF 코드 순 폴백. 못 찾으면 null(호출부가 ECMWF 코드로 마무리). */
+  function kmaNowWxCode(o, cur) {
+    var e = kmaMapEntryNow();
+    if (o && o.pty != null) {
+      if (o.pty > 0) return kmaWxCode(null, o.pty);
+      if (e) {
+        if (e.sky != null) {
+          var cSky = kmaWxCode(e.sky, 0);
+          if (cSky != null) return cSky;
+        }
+        if (e.weather_code != null && !isPrecipCode(e.weather_code)) return e.weather_code;
+      }
+    } else if (e && e.weather_code != null) {
+      return e.weather_code;
+    }
+    if (cur && cur.weather_code != null) return cur.weather_code;
+    return null;
+  }
+
+  /* V3.2: 기상청 키 연결 상태 배지 4상태 — 미연결(off) · 로딩(loading) · 정상(on) · 오류(err) */
+  function kmaStatusInfo() {
+    if (!kmaApiKey) {
+      return { state: 'off', text: '🇰🇷 KMA 미연결 · 설정', short: 'KMA 미연결',
+        title: '기상청 키 미연결 — 눌러서 설정에서 키를 넣으세요 (현재 ECMWF 기준으로 표시 중)' };
+    }
+    var loaded = !!(state.kmaObs || kmaHasForecast());
+    if (state.kmaLoading && !loaded) {
+      return { state: 'loading', text: '🇰🇷 KMA …', short: 'KMA …',
+        title: '기상청 실황·예보를 불러오는 중…' };
+    }
+    if (!loaded) {
+      if (state.kmaError) {
+        if (state.kmaError === '국내 지역만 지원') {
+          return { state: 'err', text: '🇰🇷 KMA 국내만 지원', short: 'KMA 국내만',
+            title: '기상청 격자는 국내 지역만 지원합니다 — 해외 지역은 ECMWF·GFS·JMA로 표시' };
+        }
+        return { state: 'err', text: '🇰🇷 KMA 확인 필요', short: 'KMA 확인 필요',
+          title: '기상청 연결 오류: ' + state.kmaError + ' — 눌러서 설정에서 키를 확인하세요' };
+      }
+      return { state: 'loading', text: '🇰🇷 KMA …', short: 'KMA …',
+        title: '기상청 연결 확인 중…' };
+    }
+    return { state: 'on', text: '🇰🇷 KMA ✓', short: 'KMA ✓',
+      title: state.kmaError ? ('기상청 연결됨(일부만 수신: ' + state.kmaError + ')') :
+        ('기상청 연결됨' + (state.kmaObs && state.kmaObs.kst ? ' · 실황 ' + state.kmaObs.kst + ' 발표' : '') +
+          (state.kmaGrid ? ' · 격자 ' + state.kmaGrid.nx + ',' + state.kmaGrid.ny : '')) };
+  }
+
   /* 위경도 → 기상청 동네예보 5km 격자(nx, ny). 기상청 공식 Lambert Conformal Conic(DFS) 변환.
      진주(35.1802, 128.1076) → (81, 75), 서울(37.5665, 126.9780) → (60, 127). */
   function kmaGrid(lat, lon) {
@@ -698,6 +828,11 @@
       if (pop != null) o.precipitation_probability = pop;
       var code = kmaWxCode(r.SKY, r.PTY);
       if (code != null) o.weather_code = code;
+      // V3.2: 실황 강수형태(pty=0)일 때 하늘상태(SKY)만 따로 쓰기 위해 원본도 보관
+      var skyN = kmaNum(r.SKY);
+      if (skyN != null) o.sky = skyN;
+      var ptyN = kmaNum(r.PTY);
+      if (ptyN != null) o.pty = ptyN;
       var wsd = kmaNum(r.WSD);
       if (wsd != null) o.wind_speed_10m = wsd;
       var vec = kmaNum(r.VEC);
@@ -711,7 +846,7 @@
   function mergeKmaMaps(ultra, vilage) {
     var out = Object.create(null);
     var fields = ['temperature_2m', 'relative_humidity_2m', 'precipitation', 'precipitation_probability',
-      'weather_code', 'wind_speed_10m', 'wind_direction_10m'];
+      'weather_code', 'wind_speed_10m', 'wind_direction_10m', 'sky', 'pty'];
     Object.keys(vilage || {}).forEach(function (t) { out[t] = vilage[t]; });
     Object.keys(ultra || {}).forEach(function (t) {
       var u = ultra[t], b = out[t] || {}, m = { time: t };
@@ -884,6 +1019,7 @@
     }
     state.kmaLoading = true;
     state.kmaError = null;
+    renderKmaStatus();
     renderKmaObs();
     renderKmaSettings(false);
 
@@ -958,6 +1094,30 @@
     });
   }
 
+  /* V3.2: 기상청 키 연결 상태 표시 — 헤더 ⚙️ 위 점(kma-dot) + 비교 카드 배지(kma-badge) */
+  function renderKmaStatus() {
+    var info = kmaStatusInfo();
+    var badge = q('kma-badge');
+    if (badge) {
+      badge.textContent = info.text;
+      badge.setAttribute('data-state', info.state);
+      badge.title = info.title;
+      badge.setAttribute('aria-label', info.short + ' — 눌러서 기상청 키 설정 열기');
+    }
+    var dot = q('kma-dot');
+    if (dot) {
+      dot.setAttribute('data-state', info.state);
+      dot.title = info.title;
+    }
+    var setBtn = q('btn-settings');
+    if (setBtn) {
+      setBtn.title = info.state === 'off' ? '설정 — 기상청 키 미연결' :
+        (info.state === 'on' ? '설정 — 기상청 연결됨' :
+          (info.state === 'err' ? '설정 — 기상청 확인 필요' : '설정 — 기상청 확인 중'));
+    }
+    return info;
+  }
+
   /* 현재 날씨 카드의 🇰🇷 기상청 실황 비교 칩 */
   function renderKmaObs() {
     var el = q('cur-kma');
@@ -966,6 +1126,27 @@
       el.hidden = true;
       el.textContent = '';
       el.className = 'now-kma';
+      return;
+    }
+    /* V3.2: 기상청 실황이 메인 기준일 때는 칩을 ECMWF 예보와의 참고 비교로 뒤집는다 */
+    if (hasKmaMain()) {
+      var oM = state.kmaObs;
+      var curM = state.current && state.current.current;
+      var curTM = (curM && curM.temperature_2m != null && !isNaN(curM.temperature_2m)) ? curM.temperature_2m : null;
+      if (curTM == null) {
+        el.hidden = true;
+        el.textContent = '';
+        el.className = 'now-kma is-ref';
+        return;
+      }
+      var dM = curTM - oM.t1h;
+      var signM = dM > 0 ? '+' : (dM < 0 ? '−' : '±');
+      el.hidden = false;
+      el.className = 'now-kma is-ref';
+      el.innerHTML = '🇪🇺 ECMWF 예보 <b>' + num(curTM, 1) + '℃</b> <span class="kma-diff">(기상청 실황 대비 ' +
+        signM + num(Math.abs(dM), 1) + '℃)</span>';
+      el.title = '메인 기준은 기상청 초단기실황 ' + (oM.kst || '') + ' 발표 — ECMWF 예보 현재값(' +
+        num(curTM, 1) + '℃)과 비교' + (state.kmaGrid ? ' · 격자 ' + state.kmaGrid.nx + ',' + state.kmaGrid.ny : '');
       return;
     }
     el.hidden = false;
@@ -1809,6 +1990,11 @@
 
   /* ---------------- 렌더: 현재 요약 ---------------- */
 
+  function setFeelsTitle(txt) {
+    var el = q('cur-feels-wrap');
+    if (el) el.title = txt || '';
+  }
+
   function renderNow() {
     var cur = state.current && state.current.current;
     var now = kstNow();
@@ -1817,21 +2003,78 @@
       state.current.daily.sunrise[0].slice(11, 16) : '07:30';
     var sunset = (state.current && state.current.daily && state.current.daily.sunset[0]) ?
       state.current.daily.sunset[0].slice(11, 16) : '17:20';
+    var nowHhmm = pad2(now.hh) + ':' + pad2(now.mm);
+    var dayBySun = nowHhmm >= sunrise && nowHhmm < sunset;
+    var riseTxt = dayBySun ? ('일몰 ' + sunset) : ('일출 ' + sunrise);
+    var series0 = state.series[0] || null;
+
+    /* ---- V3.2: 기상청 초단기실황이 있으면 메인 기준 ---- */
+    if (hasKmaMain()) {
+      var o = state.kmaObs;
+      var codeK = kmaNowWxCode(o, cur);
+      if (codeK == null && cur && cur.weather_code != null) codeK = cur.weather_code;
+      if (codeK == null && series0 && series0.merged && series0.merged.code != null) codeK = series0.merged.code;
+      if (codeK == null) codeK = 0;
+      var wK = WMO[codeK] || ['—', '❔', '❔'];
+      setText('now-model', '🇰🇷 기상청 실황 기준 · 현재');
+      setText('cur-temp', num(o.t1h, 1) + '°');
+      setText('cur-weather', wK[0]);
+      setText('cur-icon', dayBySun ? wK[1] : wK[2]);
+
+      // 체감온도: 기상청 공식 직접 계산 (기온 10℃ 이하 풍속냉각 · 초과 시 습구온도 기반)
+      var fk = kmaFeelsLike(o.t1h, o.wsd, o.reh);
+      var fv = null, ftitle = '';
+      if (fk) { fv = fk.value; ftitle = fk.label; }
+      else if (cur && cur.apparent_temperature != null) {
+        fv = cur.apparent_temperature;
+        ftitle = 'ECMWF 체감온도 보완 (기상청 실황 습도 없음)';
+      }
+      setText('cur-feels', fv != null ? num(fv, 1) + '℃' : '—');
+      setFeelsTitle(ftitle);
+
+      // 기상청 초단기실황 값 — 기온·풍속·풍향·습도·강수
+      setWindStat('cur-wind', o.wsd);
+      setText('cur-dir', dirText(o.vec));
+      setText('cur-hum', o.reh != null ? Math.round(o.reh) + '%' : '—');
+      setText('cur-precip', o.rn1 != null ? num(o.rn1, 1) + ' mm' : '—');
+
+      // 기상청 실황에 없는 돌풍·구름은 ECMWF 현재값(없으면 3모델 병합)으로 보완
+      var gustK = (cur && cur.wind_gusts_10m != null) ? cur.wind_gusts_10m
+        : (series0 && series0.merged ? series0.merged.gustMax : null);
+      setWindStat('cur-gust', gustK);
+      var cloudK = (cur && cur.cloud_cover != null) ? cur.cloud_cover
+        : (series0 && series0.merged ? series0.merged.cloud : null);
+      setText('cur-cloud', cloudK != null ? Math.round(cloudK) + '%' : '—');
+
+      setText('cur-rise', riseTxt);
+      var stampK;
+      var kstMatch = o.kst ? String(o.kst).match(/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}:\d{2})/) : null;
+      if (kstMatch && dateMini(today) === (Number(kstMatch[1]) + '/' + Number(kstMatch[2]))) {
+        stampK = dateShort(today) + ' ' + kstMatch[3];
+      } else {
+        stampK = o.kst || (dateMini(today) + ' ' + pad2(now.hh) + ':' + pad2(now.mm));
+      }
+      var gridK = state.kmaGrid ? ('(격자 ' + state.kmaGrid.nx + ',' + state.kmaGrid.ny + ')') : '';
+      setText('cur-time', stampK + ' KST · KMA 실황' + gridK + ' · 돌풍·구름 ECMWF');
+      renderAir();
+      return;
+    }
+
+    setText('now-model', 'ECMWF 기준 · 현재');
 
     if (!cur) {
       // 폴백: ECMWF 시간별 첫 지점
-      var first = state.series[0];
+      var first = series0;
       if (first) {
         var m = first.merged;
         // V3.1: 정각(:00)이 아니라 지금 HH:MM으로 주·야간을 판정(최대 59분 오차 제거)
-        var nowHhmm = pad2(now.hh) + ':' + pad2(now.mm);
-        var fallbackDay = nowHhmm >= sunrise && nowHhmm < sunset;
         var code0 = m.code != null ? m.code : 0;
         var w0 = WMO[code0] || ['—', '❔', '❔'];
         setText('cur-temp', num(m.temp, 1) + '°');
         setText('cur-weather', w0[0]);
-        setText('cur-icon', fallbackDay ? w0[1] : w0[2]);
+        setText('cur-icon', dayBySun ? w0[1] : w0[2]);
         setText('cur-feels', m.feels != null ? num(m.feels, 1) + '℃' : '—');
+        setFeelsTitle('ECMWF 체감온도(apparent_temperature)');
         setWindStat('cur-wind', m.wind);
         setWindStat('cur-gust', m.gustMax);
         setText('cur-dir', dirText(m.wdir));
@@ -1848,6 +2091,7 @@
       setText('cur-icon', '❔');
       setText('cur-wind', '—');
       setText('cur-gust', '—');
+      setFeelsTitle('');
       renderAir();
       return;
     }
@@ -1859,6 +2103,7 @@
     setText('cur-weather', w[0]);
     setText('cur-icon', isDay ? w[1] : w[2]);
     setText('cur-feels', cur.apparent_temperature != null ? num(cur.apparent_temperature, 1) + '℃' : '—');
+    setFeelsTitle('ECMWF 체감온도(apparent_temperature)');
     setText('cur-hum', cur.relative_humidity_2m != null ? Math.round(cur.relative_humidity_2m) + '%' : '—');
     setText('cur-precip', cur.precipitation == null ? '—' : num(cur.precipitation, 1) + ' mm');
     setWindStat('cur-wind', cur.wind_speed_10m);
@@ -1866,9 +2111,9 @@
     setText('cur-dir', dirText(cur.wind_direction_10m));
     setText('cur-cloud', cur.cloud_cover != null ? Math.round(cur.cloud_cover) + '%' : '—');
 
-    var riseTxt = isDay ? ('일몰 ' + sunset) : ('일출 ' + sunrise);
-    setText('cur-rise', riseTxt);
-    setText('cur-time', dateShort(today) + ' ' + (cur.time || '').slice(11, 16) + ' KST · ECMWF · ' + riseTxt);
+    var riseTxt2 = isDay ? ('일몰 ' + sunset) : ('일출 ' + sunrise);
+    setText('cur-rise', riseTxt2);
+    setText('cur-time', dateShort(today) + ' ' + (cur.time || '').slice(11, 16) + ' KST · ECMWF · ' + riseTxt2);
     renderAir();
   }
 
@@ -2519,15 +2764,17 @@
     } else {
       tail = '불러오는 중…';
     }
-    setText('updated', base + ' · ' + tail + ' · ECMWF·GFS·JMA' + (kmaHasForecast() ? '·KMA' : ''));
+    setText('updated', base + ' · ' + tail + ' · ECMWF·GFS·JMA' + ((kmaHasForecast() || hasKmaMain()) ? '·KMA' : ''));
   }
 
   /* ---------------- 메인 로드 ---------------- */
 
   function renderAll() {
+    renderKmaStatus();
     renderKmaObs();
     renderKmaChrome();
     renderKmaSettings(false);
+    renderQuickChips();
     renderNow();
     renderConsensus();
     renderDayFilter();
@@ -2975,15 +3222,36 @@
 
   /* ---------------- 즐겨찾기 / 현재위치 ---------------- */
 
+  function cleanFavs(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (f) {
+      return f && typeof f.lat === 'number' && typeof f.lon === 'number' && f.name;
+    }).slice(0, 8);
+  }
+
+  /* V3.2: 옛 즐겨찾기(wx.favs.v1)가 그대로 기본값 3곳이면 새 동네 5곳으로 자동 교체하고,
+     사용자가 직접 바꿔 둔 목록이면 그대로 가져 온다. */
   function loadFavs() {
     try {
       var raw = localStorage.getItem(FAV_KEY);
-      if (!raw) return DEFAULT_FAVS.slice();
-      var arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return DEFAULT_FAVS.slice();
-      return arr.filter(function (f) {
-        return f && typeof f.lat === 'number' && typeof f.lon === 'number' && f.name;
-      }).slice(0, 8);
+      if (raw) {
+        var v2 = cleanFavs(JSON.parse(raw));
+        if (v2.length) return v2;
+      }
+      var oldRaw = localStorage.getItem(FAV_KEY_LEGACY);
+      if (oldRaw) {
+        var oldArr = cleanFavs(JSON.parse(oldRaw));
+        var isLegacyDefault = oldArr.length === LEGACY_DEFAULT_FAVS.length && oldArr.every(function (f, i) {
+          return f.name === LEGACY_DEFAULT_FAVS[i];
+        });
+        if (!isLegacyDefault && oldArr.length) {
+          try { localStorage.setItem(FAV_KEY, JSON.stringify(oldArr)); } catch (e2) { /* noop */ }
+          return oldArr;
+        }
+      }
+      var defs = DEFAULT_FAVS.slice();
+      if (oldRaw) { try { localStorage.setItem(FAV_KEY, JSON.stringify(defs)); } catch (e3) { /* noop */ } }
+      return defs;
     } catch (e) {
       return DEFAULT_FAVS.slice();
     }
@@ -3004,7 +3272,12 @@
   function readLast() {
     try {
       var r = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
-      return (r && typeof r.lat === 'number' && typeof r.lon === 'number') ? r : null;
+      if (!(r && typeof r.lat === 'number' && typeof r.lon === 'number')) return null;
+      // V3.2: 예전 기본 위치('jinju' · 진주(초전·하대동))는 새 기본 동네 '하대동'으로 자연스럽게 이전
+      if (r.id === 'jinju' || r.name === '진주(초전·하대동)') {
+        return { name: PRESETS.hadae.name, lat: PRESETS.hadae.lat, lon: PRESETS.hadae.lon, id: 'hadae' };
+      }
+      return r;
     } catch (e) { return null; }
   }
 
@@ -3026,6 +3299,21 @@
       if (Math.abs(f.lat - state.lat) < 0.002 && Math.abs(f.lon - state.lon) < 0.002) return i;
     }
     return -1;
+  }
+
+  /* V3.2: 헤더 아래 동네 바로가기 칩 5곳 — 현재 지역이면 강조 */
+  function renderQuickChips() {
+    var box = q('quick-chips');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-quick]'), function (b) {
+      var id = b.getAttribute('data-quick');
+      var p = PRESETS[id];
+      if (p) b.textContent = p.name;
+      var pid = (state.locId && PRESETS[state.locId]) ? state.locId : presetIdFor(state.lat, state.lon);
+      var on = !!p && (pid === id);
+      b.classList.toggle('is-active', on);
+      if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
   }
 
   function renderFavs() {
@@ -3123,7 +3411,7 @@
       if (opts.silent) {
         var last = readLast();
         if (last) setLocation(last.lat, last.lon, last.name, last.id || null);
-        else setLocation(PRESETS.jinju.lat, PRESETS.jinju.lon, PRESETS.jinju.name, 'jinju');
+        else setLocation(PRESETS.hadae.lat, PRESETS.hadae.lon, PRESETS.hadae.name, 'hadae');
         return;
       }
       alert('위치를 가져오지 못했어요. 브라우저 위치 권한을 확인해 주세요.');
@@ -3227,7 +3515,7 @@
 
   var lastFocus = null;
 
-  function openModal(name) {
+  function openModal(name, focusSel) {
     var el = q(name + '-modal');
     if (!el) return;
     if (name === 'set') renderKmaSettings(true);
@@ -3236,7 +3524,22 @@
     document.body.classList.add('is-modal');
     var focusEl = el.querySelector('input, button');
     var closeBtn = el.querySelector('.wx-modal-head .wx-ibtn');
-    setTimeout(function () { (closeBtn || focusEl || el).focus && (closeBtn || focusEl).focus(); }, 40);
+    setTimeout(function () {
+      if (focusSel) {
+        var target = el.querySelector(focusSel);
+        if (target) {
+          try { if (target.scrollIntoView) target.scrollIntoView({ block: 'center' }); } catch (e) { /* noop */ }
+          if (target.focus) target.focus();
+          return;
+        }
+      }
+      (closeBtn || focusEl || el).focus && (closeBtn || focusEl).focus();
+    }, 40);
+  }
+
+  /* V3.2: KMA 상태 배지·오류 칩 → 설정 모달의 기상청 키 입력칸으로 바로 이동 */
+  function openKmaSettings() {
+    openModal('set', '#kma-key');
   }
 
   function closeModal(name) {
@@ -3263,9 +3566,29 @@
     if (locBtn) locBtn.addEventListener('click', function () { openModal('loc'); });
     var setBtn = q('btn-settings');
     if (setBtn) setBtn.addEventListener('click', function () { openModal('set'); });
+    var kmaBadge = q('kma-badge');
+    if (kmaBadge) kmaBadge.addEventListener('click', openKmaSettings);
+    var kmaChip = q('cur-kma');
+    if (kmaChip) kmaChip.addEventListener('click', function () {
+      if (kmaStatusInfo().state === 'err') openKmaSettings();
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
       b.addEventListener('click', function () { closeModal(b.getAttribute('data-close')); });
     });
+
+    /* V3.2: 동네 바로가기 칩 5곳 */
+    var quickBox = q('quick-chips');
+    if (quickBox) {
+      quickBox.addEventListener('click', function (e) {
+        var t = e.target;
+        while (t && t !== quickBox && !(t.getAttribute && t.getAttribute('data-quick'))) t = t.parentNode;
+        if (!t || t === quickBox) return;
+        var qid = t.getAttribute('data-quick');
+        var qp = qid ? PRESETS[qid] : null;
+        if (!qp) return;
+        setLocation(qp.lat, qp.lon, qp.name, qid);
+      });
+    }
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { closeModal('loc'); closeModal('set'); }
     });
@@ -3429,7 +3752,7 @@
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
   window.__wx = {
-    errors: [], dbg: [], state: state, version: 'v3.1',
+    errors: [], dbg: [], state: state, version: 'v3.2',
     // V3.1: BYOK 키는 노출하지 않는다 — 키 등록 여부(불리언)만 허용
     hasKmaKey: function () { return !!kmaApiKey; },
     // QA용 손잡이: 시계열 재계산·현재 카드 다시 그리기 (라이브 점검에서 사용)
@@ -3437,7 +3760,21 @@
     tick: hourTick,
     kmaGrid: kmaGrid,
     kmaBases: function () { var n = kstNow(); return { ncst: kmaBaseNcst(n), ultra: kmaBaseUltraFcst(n), vilage: kmaBaseVilage(n) }; },
-    reloadKma: function (force) { return loadKma(!!force); }
+    reloadKma: function (force) { return loadKma(!!force); },
+    // V3.2 QA 훅 — 키 없이도 계산·상태 로직을 점검할 수 있게 공개(키 값은 포함하지 않음)
+    kmaFeelsLike: kmaFeelsLike,
+    kmaStatus: kmaStatusInfo,
+    hasKmaMain: hasKmaMain,
+    renderNow: renderNow,
+    renderAll: renderAll,
+    kmaGrids: function () {
+      var o = {};
+      QUICK_IDS.forEach(function (id) {
+        var p = PRESETS[id], g = kmaGrid(p.lat, p.lon);
+        o[id] = { name: p.name, lat: p.lat, lon: p.lon, nx: g.nx, ny: g.ny };
+      });
+      return o;
+    }
   };
   window.addEventListener('error', function (e) {
     window.__wx.errors.push((e.message || 'resource error') + ' @ ' + (e.filename || ''));
@@ -3459,8 +3796,10 @@
 
     bind();
     renderKmaSettings(false);
+    renderKmaStatus();
     state.favs = loadFavs();
     renderFavs();
+    renderQuickChips();
 
     var p = null;
     try { p = new URLSearchParams(location.search); } catch (e) { p = null; }

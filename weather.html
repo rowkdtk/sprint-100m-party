@@ -20,7 +20,7 @@
   <!-- Leaflet 1.9.4 — unpkg에서 내려받은 파일의 SHA-256(SRI). crossorigin 없으면 SRI 검증이 거부된다 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/weather.css?v=v3.1">
+  <link rel="stylesheet" href="css/weather.css?v=v3.2">
   <script>
     /* 테마 선(先)적용 — 라이트 모드에서 첫 페인트가 깜빡이지 않게 */
     try {
@@ -41,19 +41,32 @@
       <div class="wx-top">
         <button id="btn-loc" class="wx-placebtn" type="button" aria-haspopup="dialog" aria-controls="loc-modal"
                 title="지역 선택 · 즐겨찾기 · 도시 검색">
-          <span class="wx-place" id="loc-name">진주(초전·하대동)</span>
+          <span class="wx-place" id="loc-name">하대동</span>
           <span class="wx-caret" aria-hidden="true">▾</span>
         </button>
         <button id="btn-gps" class="wx-ibtn" type="button" aria-label="현재 위치로 조회" title="현재 위치로 조회">📍</button>
-        <button id="btn-settings" class="wx-ibtn" type="button" aria-haspopup="dialog" aria-controls="set-modal"
-                aria-label="설정 (테마·바람 단위·자동 위치)" title="설정">⚙️</button>
+        <button id="btn-settings" class="wx-ibtn wx-settings-btn" type="button" aria-haspopup="dialog" aria-controls="set-modal"
+                aria-label="설정 (테마·바람 단위·자동 위치·기상청 키)" title="설정">⚙️<span class="wx-dot" id="kma-dot" data-state="off" aria-hidden="true"></span></button>
         <button id="btn-refresh" class="wx-ibtn" type="button" aria-label="새로고침" title="새로고침">↻</button>
       </div>
       <div class="wx-statusline">
         <span class="wx-updated" id="updated" aria-live="polite">불러오는 중…</span>
       </div>
+      <!-- V3.2: 자주 보는 동네 5곳 바로가기 칩 (좌우로 스크롤 없이 한 줄, 390px 대응) -->
+      <nav class="wx-quick" id="quick-chips" aria-label="자주 보는 동네 바로가기">
+        <button type="button" class="wx-quick-btn" data-quick="hadae">하대동</button>
+        <button type="button" class="wx-quick-btn" data-quick="saengbiryang">생비량면</button>
+        <button type="button" class="wx-quick-btn" data-quick="sicheon">시천면</button>
+        <button type="button" class="wx-quick-btn" data-quick="sancheongeup">산청읍</button>
+        <button type="button" class="wx-quick-btn" data-quick="sinan">신안면</button>
+      </nav>
       <!-- 예전 지역 드롭다운(코드 호환용 · 모달의 '빠른 지역' 버튼이 실제 UI) -->
       <select id="loc-select" class="wx-select" hidden>
+        <option value="hadae">하대동</option>
+        <option value="saengbiryang">생비량면</option>
+        <option value="sicheon">시천면</option>
+        <option value="sancheongeup">산청읍</option>
+        <option value="sinan">신안면</option>
         <option value="jinju">진주(초전·하대동)</option>
         <option value="sacheon">사천/삼천포</option>
         <option value="namhae">남해</option>
@@ -83,7 +96,7 @@
         <h2 class="sr-only" id="now-title">현재 날씨 요약</h2>
         <div class="now-main">
           <div class="now-head">
-            <span class="now-model">ECMWF 기준 · 현재</span>
+            <span class="now-model" id="now-model">ECMWF 기준 · 현재</span>
             <span class="now-rise" id="cur-rise">—</span>
           </div>
           <div class="now-temp-row">
@@ -91,7 +104,7 @@
             <span class="now-temp" id="cur-temp">—</span>
             <div class="now-temp-side">
               <strong class="now-desc" id="cur-weather">—</strong>
-              <span class="now-feels">체감 <b id="cur-feels">—</b></span>
+              <span class="now-feels" id="cur-feels-wrap">체감 <b id="cur-feels">—</b></span>
             </div>
           </div>
           <p class="now-time" id="cur-time">—</p>
@@ -125,11 +138,16 @@
             <h2 id="cmp-title">3대 기상 모델 1시간 비교</h2>
             <p class="card-sub" id="cmp-sub">항목을 고르면 <b>같은 시각의 세 모델</b>이 바로 위아래로 붙어 비교됩니다</p>
           </div>
-          <div class="cmp-legend" aria-label="모델 색상">
-            <span class="chip kma" id="chip-kma" hidden>🇰🇷 KMA <em>기상청 5km</em></span>
-            <span class="chip ecmwf">ECMWF <em>유럽 9km</em></span>
-            <span class="chip gfs">GFS <em>미국 NOAA</em></span>
-            <span class="chip jma">JMA <em>일본 5+20km</em></span>
+          <div class="cmp-side">
+            <!-- V3.2: 기상청 키 연결 상태 배지 — 탭하면 설정 모달의 기상청 키 입력칸으로 -->
+            <button id="kma-badge" class="kma-badge" type="button" data-state="off"
+                    title="기상청 키 연결 상태 — 눌러서 설정 열기">🇰🇷 KMA 미연결 · 설정</button>
+            <div class="cmp-legend" aria-label="모델 색상">
+              <span class="chip kma" id="chip-kma" hidden>🇰🇷 KMA <em>기상청 5km</em></span>
+              <span class="chip ecmwf">ECMWF <em>유럽 9km</em></span>
+              <span class="chip gfs">GFS <em>미국 NOAA</em></span>
+              <span class="chip jma">JMA <em>일본 5+20km</em></span>
+            </div>
           </div>
         </header>
 
@@ -316,10 +334,8 @@
         <div class="wx-modal-sec">
           <span class="wx-modal-label">빠른 지역</span>
           <div class="preset-row" id="preset-row">
-            <button type="button" class="preset-btn" data-preset="jinju">진주(초전·하대동)</button>
             <button type="button" class="preset-btn" data-preset="sacheon">사천/삼천포</button>
             <button type="button" class="preset-btn" data-preset="namhae">남해</button>
-            <button type="button" class="preset-btn" data-preset="sancheon">산청</button>
             <button type="button" class="preset-btn" data-preset="seoul">서울</button>
           </div>
         </div>
@@ -384,6 +400,7 @@
             <button id="kma-del" class="wx-btn ghost" type="button">삭제</button>
           </div>
           <p class="wx-set-note" id="kma-note">공공데이터포털 기상청_단기예보 Decoding 키 입력 시 기상청 실황과 예보가 추가됩니다</p>
+          <p class="wx-set-note wx-pwa-note">📱 아이폰은 <b>사파리</b>와 <b>홈 화면 앱(PWA)</b>의 저장소가 서로 분리돼요 — 키를 쓰는 화면마다 한 번씩 넣어 주세요.</p>
         </div>
         <p class="wx-set-note">바람 단위는 비교표·드론 판정에 모두 적용됩니다. 위치 권한을 허용하면 📍 버튼으로 언제든 현재 위치를 조회할 수 있어요.</p>
       </div>
@@ -395,7 +412,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-  <script src="js/weather.js?v=v3.1"></script>
+  <script src="js/weather.js?v=v3.2"></script>
   <script>
     // PWA: 홈 화면 추가 + 앱 껍데기 오프라인 캐시 (외부 API는 가로채지 않음)
     if ('serviceWorker' in navigator) {
