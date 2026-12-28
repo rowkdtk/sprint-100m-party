@@ -1,31 +1,42 @@
 /*
- * pixel-runner.js — 레트로 도트(픽셀아트) 육상 선수 스프라이트
+ * pixel-runner.js — 레트로 도트(픽셀아트) 육상 선수 스프라이트 (V2)
  * ------------------------------------------------------------
- * 외부 이미지 없이 20×22 픽셀 맵(문자 배열)을 그때그때 SVG Data URL로 만들어
+ * 외부 이미지 없이 20×23 픽셀 맵(문자 배열)을 SVG Data URL로 만들어
  * TV 전광판(track.js variant:'full')과 폰 미니 트랙(variant:'mini')에 꽂아 줍니다.
  *
- *  - 포즈: ready(크라우칭 스타트) / run0~run3(4프레임 스프린트) / win0~win1(만세 2프레임)
- *  - 레인 색(S100.TEAM_COLORS)에 맞춰 유니폼(싱글렛·바지·머리띠·신발)이 자동 배색
- *  - colorIndex에 따라 헤어스타일 4종(머리띠 리본·모자·포니테일·아프로),
- *    피부톤 4종, 머리색 5종을 조합해 8명이 한눈에 구분됨
- *  - 모든 SVG는 shape-rendering="crispEdges", <img> 쪽은 CSS image-rendering:pixelated
+ *  V2 변경점
+ *  - 레이서당 7프레임(ready, run0~3, win0~1)을 가로 1장으로 합친 **단일 스프라이트 시트**
+ *    (viewBox 0 0 140 23, 고유 크기 1400×230 = 10배 정수, crispEdges)
+ *    → 런타임에 img.src를 바꾸지 않고 CSS transform으로 프레임만 넘김 (Safari 깜빡임 0)
+ *  - 캔버스 높이 23px(여유 1px) + HEAD_DY ≥ 0 → run3/win1 정수리 외곽선 잘림 없음
+ *  - 땀방울 좌표(SWEAT_POS)와 색(SWEAT_COLOR) 분리 — run0~3 전부에서 파란 땀방울 표시
+ *  - 머리 중심축을 몸통(x=9.5)과 정렬(HEAD_DX), 만세 팔을 어깨에 붙여 재작성
+ *  - HEADS.band 눈가 피부색, win 표정(웃는 눈 ^ ^ + 큰 웃음), ready 크라우칭 스타트 정리
+ *  - colorIndex 정규화(normalizeColorIndex): null/""/false/NaN → 레인 번호(idx) 폴백
  *
  * 사용법:
- *   var fr = S100.PixelRunner.framesFor(racer, idx);
- *   fr.ready, fr.run[0..3], fr.win[0..1], fr.dust  →  data:image/svg+xml... URL
+ *   var info = S100.PixelRunner.framesFor(racer, idx);
+ *   info.sheetUrl    → 7프레임 가로 스프라이트 시트 data URL
+ *   info.frameIndex  → { ready:0, run:[1,2,3,4], win:[5,6] }
+ *   info.dust        → 먼지 퍼프 data URL
  */
 (function () {
   'use strict';
 
   var S100 = window.S100 = window.S100 || {};
 
-  var W = 20, H = 22;
+  var W = 20, H = 23;
+  var FRAME_COUNT = 7;
+  var FRAME_INDEX = { ready: 0, run: [1, 2, 3, 4], win: [5, 6] };
+  var SHEET_SCALE = 10;                 // SVG 고유 크기 배수 (140×23 → 1400×230)
+  var COLOR_SLOTS = 8;
 
-  var HEAD_DY = {"run0": 0, "run1": 1, "run2": 0, "run3": -1, "ready": 2, "win0": 0, "win1": -1};
-
-  /* 바디(머리 제외) 20×22 — 상태별 */
+  var POSES = ["ready", "run0", "run1", "run2", "run3", "win0", "win1"];
+  var HEAD_DX = {"ready": 2, "run0": 2, "run1": 2, "run2": 2, "run3": 2, "win0": 2, "win1": 2};
+  var HEAD_DY = {"ready": 2, "run0": 0, "run1": 1, "run2": 0, "run3": 1, "win0": 2, "win1": 1};
+  var SWEAT_POS = {"run0": [[1, 0], [2, 0], [1, 1], [2, 1], [2, 2]], "run1": [[0, 1], [1, 1], [0, 2], [1, 2], [1, 3]], "run2": [[2, 0], [3, 0], [2, 1], [3, 1], [3, 2]], "run3": [[1, 0], [2, 0], [1, 1], [2, 1], [1, 2]]};
   var BODIES = {
-    ready: [
+    "ready": [
       '....................',
       '....................',
       '....................',
@@ -37,203 +48,20 @@
       '....................',
       '....................',
       '....................',
-      '....................',
-      '........oooooo......',
-      '.......ouuuuuuo.....',
-      '.......ouuwuuuo.....',
-      '.....ooouulluuooo...',
-      '....ossouuuuuuosso..',
-      '...osooddddddooosso.',
-      '...osodddooddddooso.',
-      '..ossssoo..ossssoso.',
-      'ooossso.....ossssso.',
-      'lllllo......ollwswwo'
-    ],
-    run0: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '........oooooo..oo..',
-      '.......ouuuuuuoosso.',
-      '......oouuwuuuoosso.',
-      '.....osouulluuossso.',
-      '...oossouuuuuuosso..',
-      '..osssooddddddooo...',
-      '...oooodddoodddo....',
-      '.....ossso..ossso...',
-      '....ossso....ossso..',
-      '..oossso......osssoo',
-      '.ollllo.......olllll',
-      '.owwwwo.......owwwww'
-    ],
-    run1: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '........oooooo......',
-      '.......ouuuuuuo.....',
-      '......oouuwuuuoo....',
-      '.....osouulluuoso...',
-      '....ossouuuuuuosso..',
-      '....osooddddddooso..',
-      '.....ooddddddo..o...',
-      '.....odddoodddo.....',
-      '....ossso..ossso....',
-      '..oossso....osssoo..',
+      '.......oooooo.......',
+      '......ouuuuuuo......',
+      '......ouuwuuuo......',
+      '....ooouulluuooo....',
+      '...ossouuuuuuosso...',
+      '..osooddddddooosso..',
+      '..osodddooddddooso..',
+      '.ossoossso.osssoosso',
+      '..ossso......ossso..',
       '.ollllo......ollllo.',
-      '.owwwwo......owwwwo.'
-    ],
-    run2: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '..oo....oooooo......',
-      '.osso..ouuuuuuo.....',
-      '.osso..ouuwuuuoo....',
-      '.ossso.ouulluuoso...',
-      '..oossoouuuuuuosso..',
-      '....oo.oddddddoosso.',
-      '......odddoodddooo..',
-      '.....ossso..ossso...',
-      '....ossso....ossso..',
-      '.ooossso......osssoo',
-      'olllloo.......olllll',
-      'owwwwo........owwwww'
-    ],
-    run3: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '........oooooo......',
-      '.......ouuuuuuo.....',
-      '......oouuwuuuoo....',
-      '.....osouulluuoso...',
-      '....ossouuuuuusso...',
-      '....osooddddddso....',
-      '.....ooddddddoo.....',
-      '.....odddoodddo.....',
-      '....ossso..ossso....',
-      '...oossso..osssooo..',
-      '..ollloo....oollllo.',
-      '..owwwo......owwwwo.'
-    ],
-    win0: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '........oooooo......',
-      '.......ouuuuuuo.....',
-      '.......ouuwuuuo.....',
-      '.......ouulluuo.....',
-      '.......ouuuuuuo.....',
-      '.......oddddddo.....',
-      '......odddodddo.....',
-      '......osso.osso.....',
-      '......osso.osso.....',
-      '.....oosso.ossoo....',
-      '....olllo...olllo...',
-      '....owwwo...owwwo...'
-    ],
-    win1: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '........oooooo......',
-      '.......ouuuuuuo.....',
-      '.......ouuwuuuo.....',
-      '.......ouulluuo.....',
-      '.......ouuuuuuo.....',
-      '.......oddddddo.....',
-      '......odddodddo.....',
-      '......osso.osso.....',
-      '......osso.osso.....',
-      '.....osso...osso....',
-      '....olllo...olllo...',
-      '....owwwo...owwwo...'
-    ],
-  };
-
-  /* 만세 팔 오버레이 (머리 위에 덧그림) */
-  var OVERLAYS = {
-    win0: [
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      'osso............osso',
-      'osso............osso',
-      'osso............osso',
-      '.oso............oso.',
-      '.oso............oso.',
-      '.oso............oso.',
-      '..oso..........oso..',
-      '..oso..........oso..',
-      '..osso........osso..',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
-      '....................',
+      '.owwwwo......owwwwo.',
       '....................'
     ],
-    win1: [
-      '....................',
-      '....................',
-      '....................',
-      'osso............osso',
-      'osso............osso',
-      'osso............osso',
-      '.oso............oso.',
-      '.oso............oso.',
-      '.oso............oso.',
-      '..oso..........oso..',
-      '..oso..........oso..',
-      '..osso........osso..',
+    "run0": [
       '....................',
       '....................',
       '....................',
@@ -243,208 +71,413 @@
       '....................',
       '....................',
       '....................',
-      '....................'
+      '....................',
+      '...............osso.',
+      '......ouuuuuo..osso.',
+      '......ouuuuuuo.osso.',
+      '....ossouwwuuoossso.',
+      '...ossouuwwuuossso..',
+      '..ossouuuuuuuuo.....',
+      '.ossooddddddddo.....',
+      'osso.oddddddddo.....',
+      '......osso.osso.....',
+      '.....osoo...ooso....',
+      '.ooooso......osooo..',
+      'olllllo.....olllllo.',
+      'owwwwwo.....owwwwwo.'
+    ],
+    "run1": [
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '...osso.............',
+      '...ossouuuuuo.......',
+      '...ossouuuuuuo......',
+      '...ossouuwwuuoosso..',
+      '.....oouuwwuuosso...',
+      '.....ouuuuuuosso....',
+      '.....odddddosso.....',
+      '.....oddddossoo.....',
+      '........osooosso....',
+      '.......oso...osoooo.',
+      '.....oooso....ollllo',
+      '....olllllo...owwwwo',
+      '....owwwwwo....oooo.'
+    ],
+    "run2": [
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '...............osso.',
+      '......ouuuuuo..osso.',
+      '......ouuuuuuo.osso.',
+      '....ossouwwuuoossso.',
+      '...ossouuwwuuossso..',
+      '..ossouuuuuuuuo.....',
+      '.ossooddddddddo.....',
+      'osso.oddddddddo.....',
+      '....ossooo.oosso....',
+      'oooosoo......ooso...',
+      'lllllo........osooo.',
+      'wwwwwo.......olllllo',
+      'ooooo........owwwwwo'
+    ],
+    "run3": [
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '...osso.............',
+      '...ossouuuuuo.......',
+      '...ossouuuuuuo......',
+      '...ossouuwwuuoosso..',
+      '.....oouuwwuuosso...',
+      '.....ouuuuuuosso....',
+      '.....odddddosso.....',
+      '.....oddddossoo.....',
+      '.......oso.oosso....',
+      '.......oso...oosoooo',
+      '....oooso......ollll',
+      '...olllllo.....owwww',
+      '...owwwwwo......oooo'
+    ],
+    "win0": [
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '......ouuuuuo.......',
+      '......ouuuuuuo......',
+      '......ouuwwuuo......',
+      '.....oouuwwuuoo.....',
+      '.....ouuuuuuuuo.....',
+      '.....oddddddddo.....',
+      '.....oddddddddo.....',
+      '........ososo.......',
+      '.......oso.oso......',
+      '......oosooosooo....',
+      '.....ollllllllllo...',
+      '.....owwwwwwwwwwo...'
+    ],
+    "win1": [
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '......ouuuuuo.......',
+      '......ouuuuuuo......',
+      '......ouuwwuuo......',
+      '.....oouuwwuuoo.....',
+      '.....ouuuuuuuuo.....',
+      '.....oddddddddo.....',
+      '.....oddddddddo.....',
+      '........ososo.......',
+      '.......oso.oso......',
+      '......oosooosooo....',
+      '.....ollllllllllo...',
+      '.....owwwwwwwwwwo...'
     ],
   };
-
-  /* 머리 16×12 — 스타일 × 표정 */
   var HEADS = {
-    band: {
-      run: [
-      '.....oooooo.....',
-      '....ohhhhhho....',
-      '...ohHHhhhhho...',
-      '..ohHHHhhhhhho..',
-      '.oddhhhhhhhhhoo.',
-      'oduuuuuuuuuuuuuo',
-      'oulllllllllllllo',
-      '.oddhhuuuueueuo.',
-      'oddhhssssseseo..',
-      '.oohkssssssmmo..',
-      '...oskkkkkkmo...',
-      '....oooooooo....'
-    ],
-      ready: [
-      '.....oooooo.....',
-      '....ohhhhhho....',
-      '...ohHHhhhhho...',
-      '..ohHHHhhhhhho..',
-      '.oddhhhhhhhhhoo.',
-      'oduuuuuuuuuuuuuo',
-      'oulllllllllllllo',
-      '.oddhhuuuheueho.',
-      'oddhhssssheseho.',
-      '.oohkssssssmmo..',
-      '...oskkkkkkso...',
-      '....oooooooo....'
-    ],
-      win: [
-      '.....oooooo.....',
-      '....ohhhhhho....',
-      '...ohHHhhhhho...',
-      '..ohHHHhhhhhho..',
-      '.oddhhhhhhhhhoo.',
-      'oduuuuuuuuuuuuuo',
-      'oulllllllllllllo',
-      '.oddhhuuuueuueo.',
-      'oddhhsssseseeoeo',
-      '.oohksssssmwmoo.',
-      '...oskkkkkkmmo..',
-      '....ooooooooo...'
-    ],
+    "band": {
+      "run": [
+        '.....oooooo.....',
+        '....ohhhhhho....',
+        '...ohHHhhhhho...',
+        '..ohhHHHhhhhho..',
+        '.ohhhhhhhhhhhho.',
+        '.ollllllllllllo.',
+        'dduuuuuuuuuuuuuo',
+        'dosssesssssesso.',
+        'dosssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "ready": [
+        '.....oooooo.....',
+        '....ohhhhhho....',
+        '...ohHHhhhhho...',
+        '..ohhHHHhhhhho..',
+        '.ohhhhhhhhhhhho.',
+        '.ollllllllllllo.',
+        'dduuuuuuuuuuuuuo',
+        'dosssesssssesso.',
+        'dosssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "win": [
+        '.....oooooo.....',
+        '....ohhhhhho....',
+        '...ohHHhhhhho...',
+        '..ohhHHHhhhhho..',
+        '.ohhhhhhhhhhhho.',
+        '.ollllllllllllo.',
+        'dduuuuuuuuuuuuuo',
+        'dosssesssssesso.',
+        'dossesessesesso.',
+        '.ossssmmmmsssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
     },
-    cap: {
-      run: [
-      '.....oooooo.....',
-      '....ohhhhhho....',
-      '...ohuuuuuuho...',
-      '..ohuuuuuuuuho..',
-      '..ouuuuuuuuuuo..',
-      '..olllllllllloo.',
-      '..oddddddddddddo',
-      '..ohhhsssseseoo.',
-      '..ohhssssseseo..',
-      '..ohkssssssmmo..',
-      '...oskkkkkkmo...',
-      '....oooooooo....'
-    ],
-      ready: [
-      '.....oooooo.....',
-      '....ohhhhhho....',
-      '...ohuuuuuuho...',
-      '..ohuuuuuuuuho..',
-      '..ouuuuuuuuuuo..',
-      '..olllllllllloo.',
-      '..oddddddddddddo',
-      '..ohhhsssheseho.',
-      '..ohhssssheseho.',
-      '..ohkssssssmmo..',
-      '...oskkkkkkso...',
-      '....oooooooo....'
-    ],
-      win: [
-      '.....oooooo.....',
-      '....ohhhhhho....',
-      '...ohuuuuuuho...',
-      '..ohuuuuuuuuho..',
-      '..ouuuuuuuuuuo..',
-      '..olllllllllloo.',
-      '..oddddddddddddo',
-      '..ohhhssssesseo.',
-      '..ohhsssseseeoeo',
-      '..ohksssssmwmoo.',
-      '...oskkkkkkmmo..',
-      '....ooooooooo...'
-    ],
+    "cap": {
+      "run": [
+        '.....oooooo.....',
+        '....ouuuuuuo....',
+        '...oulluuuuuo...',
+        '..ouuuuuuuuuuo..',
+        '.ouuuuuuuuuuuuuu',
+        '..ohhhhlllllllll',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.osssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "ready": [
+        '.....oooooo.....',
+        '....ouuuuuuo....',
+        '...oulluuuuuo...',
+        '..ouuuuuuuuuuo..',
+        '.ouuuuuuuuuuuuuu',
+        '..ohhhhlllllllll',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.osssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "win": [
+        '.....oooooo.....',
+        '....ouuuuuuo....',
+        '...oulluuuuuo...',
+        '..ouuuuuuuuuuo..',
+        '.ouuuuuuuuuuuuuu',
+        '..ohhhhlllllllll',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.ossesessesesso.',
+        '.ossssmmmmsssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
     },
-    pony: {
-      run: [
-      '.....oooooo.....',
-      '...oohhhhhho....',
-      '..ohhhHhhhhho...',
-      '.ohhhhHhhhhhho..',
-      '.ohhhhhhhhhhhoo.',
-      '.ohuuuuuuuuuuuuo',
-      '.ohllllllllllllo',
-      '..ohhhsssseseoo.',
-      '..ohhssssseseo..',
-      '..ohkssssssmmo..',
-      '...oskkkkkkmo...',
-      '....oooooooo....'
-    ],
-      ready: [
-      '.....oooooo.....',
-      '...oohhhhhho....',
-      '..ohhhHhhhhho...',
-      '.ohhhhHhhhhhho..',
-      '.ohhhhhhhhhhhoo.',
-      '.ohuuuuuuuuuuuuo',
-      '.ohllllllllllllo',
-      '..ohhhsssheseho.',
-      '..ohhssssheseho.',
-      '..ohkssssssmmo..',
-      '...oskkkkkkso...',
-      '....oooooooo....'
-    ],
-      win: [
-      '.....oooooo.....',
-      '...oohhhhhho....',
-      '..ohhhHhhhhho...',
-      '.ohhhhHhhhhhho..',
-      '.ohhhhhhhhhhhoo.',
-      '.ohuuuuuuuuuuuuo',
-      '.ohllllllllllllo',
-      '..ohhhssssesseo.',
-      '..ohhsssseseeoeo',
-      '..ohksssssmwmoo.',
-      '...oskkkkkkmmo..',
-      '....ooooooooo...'
-    ],
+    "pony": {
+      "run": [
+        '.....oooooo.....',
+        '....ohhhhhho....',
+        '...ohHHhhhhho...',
+        '..ohhHHHhhhhho..',
+        '.ohhhhhhhhhhhho.',
+        '.ohhhhhhhhhhhho.',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.osssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "ready": [
+        '.....oooooo.....',
+        '....ohhhhhho....',
+        '...ohHHhhhhho...',
+        '..ohhHHHhhhhho..',
+        '.ohhhhhhhhhhhho.',
+        '.ohhhhhhhhhhhho.',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.osssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "win": [
+        '.....oooooo.....',
+        '....ohhhhhho....',
+        '...ohHHhhhhho...',
+        '..ohhHHHhhhhho..',
+        '.ohhhhhhhhhhhho.',
+        '.ohhhhhhhhhhhho.',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.ossesessesesso.',
+        '.ossssmmmmsssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
     },
-    afro: {
-      run: [
-      '...ohhhhhhhho...',
-      '..ohhhhhhhhhho..',
-      '.ohhhhhhhhhhhho.',
-      '.ohhHHhhhhhhhho.',
-      '.ohhhhhhhhhhhho.',
-      '.ohhhuuuuuuuuuo.',
-      '.ohhhlllllllllo.',
-      '.ohhhssssseseo..',
-      '.ohhhssssseseo..',
-      '..ohkssssssmmo..',
-      '...osssssssmo...',
-      '....oooooooo....'
-    ],
-      ready: [
-      '...ohhhhhhhho...',
-      '..ohhhhhhhhhho..',
-      '.ohhhhhhhhhhhho.',
-      '.ohhHHhhhhhhhho.',
-      '.ohhhhhhhhhhhho.',
-      '.ohhhuuuuuuuuuo.',
-      '.ohhhlllllllllo.',
-      '.ohhhssssheseho.',
-      '.ohhhssssheseho.',
-      '..ohkssssssmmo..',
-      '...osssssssso...',
-      '....oooooooo....'
-    ],
-      win: [
-      '...ohhhhhhhho...',
-      '..ohhhhhhhhhho..',
-      '.ohhhhhhhhhhhho.',
-      '.ohhHHhhhhhhhho.',
-      '.ohhhhhhhhhhhho.',
-      '.ohhhuuuuuuuuuo.',
-      '.ohhhlllllllllo.',
-      '.ohhhsssssesseo.',
-      '.ohhhsssseseeoeo',
-      '..ohksssssmwmoo.',
-      '...osssssssmmo..',
-      '....ooooooooo...'
-    ],
+    "afro": {
+      "run": [
+        '...oooooooooo...',
+        '.oohhhhhhhhhhoo.',
+        'ohhhHHhhhhhhhhho',
+        'ohhHHHhhhhhhhhho',
+        'ohhhhhhhhhhhhhho',
+        'ohhhhhhhhhhhhhho',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.osssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "ready": [
+        '...oooooooooo...',
+        '.oohhhhhhhhhhoo.',
+        'ohhhHHhhhhhhhhho',
+        'ohhHHHhhhhhhhhho',
+        'ohhhhhhhhhhhhhho',
+        'ohhhhhhhhhhhhhho',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.osssssssssssso.',
+        '.osssssmmssssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
+      "win": [
+        '...oooooooooo...',
+        '.oohhhhhhhhhhoo.',
+        'ohhhHHhhhhhhhhho',
+        'ohhHHHhhhhhhhhho',
+        'ohhhhhhhhhhhhhho',
+        'ohhhhhhhhhhhhhho',
+        '.ohhsssssssshho.',
+        '.osssesssssesso.',
+        '.ossesessesesso.',
+        '.ossssmmmmsssso.',
+        '..oskkkkkkkkso..',
+        '....oooooooo....'
+      ],
     },
   };
-
-  /* 땀방울 [x, y] — 달리기 프레임마다 하나씩 */
-  var SWEAT = {"run0": [[1, 2]], "run1": [[2, 1]], "run2": [[0, 2]], "run3": [[1, 1]]};
-
-  var DUST = [
-      '....1122.....',
-      '..11222211.1.',
-      '.1122233222..',
-      '112233333221.',
-      '.122333322...',
-      '..112221.....'
-    ];
-
+  var STYLE_OVER = {
+    "cap": [
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '..................uo',
+      '..................lo',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................'
+    ],
+    "pony": [
+      '....................',
+      '....................',
+      '.ooo................',
+      'ohhho...............',
+      'ohhuuo..............',
+      'ohhuuo..............',
+      'ohhhuo..............',
+      '.ohhho..............',
+      '..ohho..............',
+      '...oo...............',
+      '....................',
+      '....................'
+    ],
+  };
+  var OVERLAYS = {
+    "win0": [
+      '....................',
+      '..oo............oo..',
+      '.osso..........osso.',
+      'osso............osso',
+      'osso............osso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      '.oss............sso.',
+      '.osso..........osso.',
+      '..osso........osso..',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................'
+    ],
+    "win1": [
+      '....................',
+      '..oo............oo..',
+      '.osso..........osso.',
+      'osso............osso',
+      'osso............osso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      'oss..............sso',
+      '.oss............sso.',
+      '.osso..........osso.',
+      '..osso........osso..',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................'
+    ],
+  };
   /* ---------- 색 팔레트 ---------- */
   var OUTLINE = '#1b1024';
   var WHITE = '#ffffff';
   var EYE = '#1b1024';
   var MOUTH = '#7a2434';
-  var SWEAT = '#a9e4ff';
+  var SWEAT_COLOR = '#a9e4ff';
 
   var SKINS = [
     { s: '#ffd6ae', k: '#e3a97c' },
@@ -459,12 +492,21 @@
     { h: '#7c2530', H: '#b3454f' },
     { h: '#2d3159', H: '#50568f' }
   ];
-  /* colorIndex(0~7) → 헤어스타일 / 피부톤 / 머리색 (레인마다 겹치지 않게 섞음) */
+  /* colorIndex(0~7) → 헤어스타일 / 피부톤 / 머리색 (8명 모두 다른 조합)
+   *  ci=2(pony·피부2·남색)와 ci=6(pony·피부0·금발)이 겹쳐 보이지 않게 조합 교체 */
   var STYLE_BY_CI = ['band', 'cap', 'pony', 'afro', 'cap', 'band', 'pony', 'afro'];
-  var SKIN_BY_CI = [1, 0, 2, 1, 3, 0, 2, 3];
-  var HAIR_BY_CI = [3, 0, 4, 1, 2, 4, 0, 3];
+  var SKIN_BY_CI = [1, 0, 2, 1, 3, 0, 0, 3];
+  var HAIR_BY_CI = [3, 0, 4, 1, 2, 4, 2, 3];
 
-  var DUST_PAL = { '1': '#fff0d6', '2': '#e9cda1', '3': '#c3a073' };
+  var DUST = [
+    '....1122.....',
+    '..11222211.1.',
+    '.1122233222..',
+    '112233333221.',
+    '.122333322...',
+    '..112221.....'
+  ];
+  var DUST_PAL = { '1': '#fff6e4', '2': '#f0d6ae', '3': '#d0ad80' };
 
   /* ---------- 색 계산 도우미 ---------- */
   function hexToRgb(hex) {
@@ -485,11 +527,29 @@
   function shade(hex, t) { return mix(hex, '#140c24', t); }
   function tint(hex, t) { return mix(hex, '#ffffff', t); }
 
+  /* ---------- colorIndex 정규화 ----------
+   * null / '' / '  ' / false / true / NaN / Infinity 는 전부 레인 번호(idx) 폴백.
+   * 숫자(또는 숫자 문자열)만 0~7로 감쌉니다. track.js 레인색과 유니폼 색이 같은 함수를 씁니다. */
+  function normalizeColorIndex(racer, idx) {
+    var c = racer ? racer.colorIndex : null;
+    var n = null;
+    if (c != null && typeof c !== 'boolean') {
+      if (typeof c === 'string') {
+        if (c.trim() !== '') { n = Number(c); if (!isFinite(n)) n = null; }
+      } else {
+        n = Number(c);
+        if (!isFinite(n)) n = null;
+      }
+    }
+    var i = (n == null) ? Number(idx) : n;
+    if (!isFinite(i)) i = 0;
+    i = Math.floor(i);
+    return ((i % COLOR_SLOTS) + COLOR_SLOTS) % COLOR_SLOTS;
+  }
+
   /* ---------- 레이서 특성 ---------- */
   function traitsFor(racer, idx) {
-    var ci = Number(racer && racer.colorIndex);
-    if (!isFinite(ci)) ci = idx || 0;
-    ci = ((Math.floor(ci) % 8) + 8) % 8;
+    var ci = normalizeColorIndex(racer, idx);
     return { ci: ci, style: STYLE_BY_CI[ci], skin: SKIN_BY_CI[ci], hair: HAIR_BY_CI[ci] };
   }
 
@@ -505,12 +565,12 @@
       w: WHITE,
       s: sk.s, k: sk.k,
       h: hr.h, H: hr.H,
-      e: EYE, m: MOUTH, c: SWEAT
+      e: EYE, m: MOUTH, c: SWEAT_COLOR
     };
     return { key: t.ci + ':' + t.style + ':' + t.skin + ':' + t.hair + ':' + base, pal: pal, traits: t };
   }
 
-  /* ---------- 포즈 → 20×22 문자 그리드 합성 ---------- */
+  /* ---------- 포즈 → 20×23 문자 그리드 합성 ---------- */
   function exprFor(pose) {
     if (pose === 'ready') return 'ready';
     if (pose.indexOf('win') === 0) return 'win';
@@ -520,6 +580,7 @@
   function gridForTraits(t, pose) {
     var body = BODIES[pose];
     var head = HEADS[t.style][exprFor(pose)];
+    var dx = HEAD_DX[pose] || 0;
     var dy = HEAD_DY[pose] || 0;
     var g = [];
     var y, x;
@@ -529,9 +590,22 @@
       var yy = dy + y;
       if (yy < 0 || yy >= H) continue;
       var hrow = head[y];
-      for (x = 0; x < hrow.length && x < W; x++) {
+      for (x = 0; x < hrow.length && dx + x < W; x++) {
         var hc = hrow.charAt(x);
-        if (hc !== '.') g[yy][x] = hc;
+        if (hc !== '.') g[yy][dx + x] = hc;
+      }
+    }
+
+    var so = STYLE_OVER[t.style];
+    if (so) {
+      for (y = 0; y < so.length; y++) {
+        var yy2 = dy + y;
+        if (yy2 < 0 || yy2 >= H) continue;
+        var srow = so[y];
+        for (x = 0; x < W && x < srow.length; x++) {
+          var sc = srow.charAt(x);
+          if (sc !== '.') g[yy2][x] = sc;
+        }
       }
     }
 
@@ -546,13 +620,42 @@
       }
     }
 
-    var sw = SWEAT[pose];
+    var sw = SWEAT_POS[pose];
     if (sw) for (var i = 0; i < sw.length; i++) g[sw[i][1]][sw[i][0]] = 'c';
 
     return g;
   }
 
-  /* ---------- 문자 그리드 → 가로 런(run-length) SVG ---------- */
+  /* ---------- 프레임 그리드 → 가로 스프라이트 시트 SVG ---------- */
+  function sheetSvg(traits, pal) {
+    var sheetW = W * FRAME_COUNT;
+    var out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + sheetW + ' ' + H +
+      '" width="' + (sheetW * SHEET_SCALE) + '" height="' + (H * SHEET_SCALE) +
+      '" preserveAspectRatio="none" shape-rendering="crispEdges">'];
+    for (var f = 0; f < POSES.length; f++) {
+      var g = gridForTraits(traits, POSES[f]);
+      var ox = f * W;
+      for (var y = 0; y < g.length; y++) {
+        var row = g[y];
+        var x = 0;
+        while (x < row.length) {
+          var ch = row[x];
+          if (!ch || ch === '.' || !pal[ch]) { x++; continue; }
+          var x2 = x + 1;
+          while (x2 < row.length && row[x2] === ch) x2++;
+          out.push('<rect x="' + (ox + x) + '" y="' + y + '" width="' + (x2 - x) + '" height="1" fill="' + pal[ch] + '"/>');
+          x = x2;
+        }
+      }
+    }
+    out.push('</svg>');
+    return out.join('');
+  }
+
+  function dataUrl(svg) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
   function gridToSvg(g, pal) {
     var gh = g.length;
     var gw = 0;
@@ -576,34 +679,26 @@
     return out.join('');
   }
 
-  function dataUrl(svg) {
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  }
-
   var dustCache = null;
   function dustUrl() {
     if (!dustCache) dustCache = dataUrl(gridToSvg(DUST, DUST_PAL));
     return dustCache;
   }
 
-  /* ---------- 레이서별 프레임 묶음 (캐시) ---------- */
+  /* ---------- 레이서별 스프라이트 시트 (캐시) ---------- */
   var frameCache = {};
-  var RUN_POSES = ['run0', 'run1', 'run2', 'run3'];
-  var WIN_POSES = ['win0', 'win1'];
 
   function framesFor(racer, idx) {
     var info = paletteFor(racer, idx);
     if (frameCache[info.key]) return frameCache[info.key];
-
-    function url(pose) {
-      return dataUrl(gridToSvg(gridForTraits(info.traits, pose), info.pal));
-    }
     var frames = {
       key: info.key,
       traits: info.traits,
-      ready: url('ready'),
-      run: RUN_POSES.map(url),
-      win: WIN_POSES.map(url),
+      sheetUrl: dataUrl(sheetSvg(info.traits, info.pal)),
+      frameCount: FRAME_COUNT,
+      frameIndex: FRAME_INDEX,
+      width: W,
+      height: H,
       dust: dustUrl()
     };
     frameCache[info.key] = frames;
@@ -619,6 +714,10 @@
   S100.PixelRunner = {
     W: W,
     H: H,
+    FRAME_COUNT: FRAME_COUNT,
+    POSES: POSES,
+    FRAME_INDEX: FRAME_INDEX,
+    normalizeColorIndex: normalizeColorIndex,
     framesFor: framesFor,
     traitsFor: traitsFor,
     paletteFor: paletteFor,

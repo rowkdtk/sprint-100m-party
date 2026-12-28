@@ -4,10 +4,12 @@
  *  - variant: 'mini'  : 폰 올인원 화면 상단용 8레인 미니 트랙 (실시간 순위 뱃지 포함)
  *
  * 캐릭터는 js/pixel-runner.js(S100.PixelRunner)가 만든 레트로 도트 스프라이트를 씁니다.
- *  - 대기/출발 전: 크라우칭 스타트(ready)
- *  - 달리기: 4프레임 스프린트(run0~run3), progress 증가 속도(연타 속도)에 맞춰 프레임 전환 주기가 빨라짐
+ *  - 레이서당 7프레임(ready, run0~3, win0~1) 가로 스프라이트 시트 1장을 <img>에 한 번만 꽂고
+ *    CSS 변수 --frame(0~6)으로 프레임만 넘김 → 레이스 중 img.src 교체 0회 (Safari 깜빡임 없음)
+ *  - 대기/출발 전: 크라우칭 스타트(ready) / 달리기: 4프레임 스프린트(run0~run3)
+ *    progress 증가 속도(연타 속도)에 맞춰 프레임 전환 주기가 빨라짐
  *  - 결승: 두 팔 번쩍 만세(win0/win1) 2프레임
- *  - 연타(hop)하면 즉시 다음 프레임으로 넘어가 손맛이 바로 옴
+ *  - 연타(hop)하면 hop-a / hop-b 클래스를 교대로 붙여 리플로우 없이 콩 하고 튀어 오름
  *
  * 사용법:
  *   const track = new S100.Track(document.querySelector('#race-track'), { variant: 'full' });
@@ -21,8 +23,24 @@
 
   var S100 = window.S100;
 
+  var RUN_HOLD_MS = 280;    // 마지막 progress 증가 뒤 이 시간까지는 달리는 중으로 간주
+  var HOP_HOLD_MS = 320;    // hop 직후 달리기 프레임 유지 시간
+  var HOP_MS = 120;         // CSS @keyframes pixelHopA/B 지속시간과 정확히 일치
+  var MAX_SPEED = 0.45;     // 추정 속도 상한 (비율/초 = 45%/초)
+  var SPEED_TAU_MS = 260;   // 손을 멈췄을 때 속도 추정치 감쇠 시정수
+  var EMA_TAU_MS = 160;     // gap 기반 EMA 가중치 기준 (gap/160, 최대 1)
+  var FIRST_GAP_MS = 120;   // 첫 탭(아직 한 번도 안 달림)의 기본 간격 — 대기 후 첫 탭 폭주 방지
+  var MAX_GAP_MS = 800;     // 멈췄다 다시 달릴 때 gap 상한 (너무 오래 쉰 뒤 첫 탭도 안정적으로)
+
+  var DEFAULT_FRAME_INDEX = { ready: 0, run: [1, 2, 3, 4], win: [5, 6] };
+
   function nowMs() {
     return (window.performance && performance.now) ? performance.now() : Date.now();
+  }
+
+  function frameIndexOf() {
+    var PR = S100.PixelRunner;
+    return (PR && PR.FRAME_INDEX) ? PR.FRAME_INDEX : DEFAULT_FRAME_INDEX;
   }
 
   /* ---------- 스프라이트 준비 (pixel-runner.js 없으면 null → 이모지 폴백) ---------- */
@@ -32,10 +50,25 @@
     try { return PR.framesFor(r, idx); } catch (e) { return null; }
   }
 
-  function spriteMarkup(r, idx, cls) {
-    var fr = runnerFrames(r, idx);
-    if (!fr) return null;
-    return '<img class="' + cls + '" src="' + fr.ready + '" alt="" aria-hidden="true" draggable="false">';
+  /* 레인 색 번호 — pixel-runner.js와 같은 정규화 함수를 써서 레인색 = 유니폼색 보장 */
+  function colorIndexFor(r, idx) {
+    var PR = S100.PixelRunner;
+    if (PR && typeof PR.normalizeColorIndex === 'function') return PR.normalizeColorIndex(r, idx);
+    var c = r ? r.colorIndex : null;
+    var n = null;
+    if (c != null && typeof c !== 'boolean') {
+      if (typeof c === 'string') { if (c.trim() !== '') { n = Number(c); if (!isFinite(n)) n = null; } }
+      else { n = Number(c); if (!isFinite(n)) n = null; }
+    }
+    var i = (n == null) ? Number(idx) : n;
+    if (!isFinite(i)) i = 0;
+    i = Math.floor(i);
+    return ((i % 8) + 8) % 8;
+  }
+
+  function laneColorFor(r, idx) {
+    var ci = colorIndexFor(r, idx);
+    return (S100.colorFor ? S100.colorFor(ci) : null) || '#ff595e';
   }
 
   function Track(root, options) {
@@ -78,6 +111,11 @@
     this._runsEl = this.root.querySelector('.lane-runs');
   };
 
+  function sheetMarkup(fr, cls) {
+    return '<div class="' + cls + '-wrap"><img class="' + cls + '" src="' + fr.sheetUrl +
+      '" alt="" aria-hidden="true" draggable="false"></div>';
+  }
+
   Track.prototype._rebuildFull = function () {
     var racers = this.racers;
     this._els.clear();
@@ -89,7 +127,7 @@
     var namesHtml = '';
     var runsHtml = '';
     racers.forEach(function (r, idx) {
-      var color = S100.colorFor(r.colorIndex);
+      var color = laneColorFor(r, idx);
       var safeId = S100.escapeHtml(r.id);
       namesHtml +=
         '<div class="lane-name" style="--lane-color:' + color + '">' +
@@ -100,11 +138,11 @@
       var fr = runnerFrames(r, idx);
       var inner = fr
         ? '<img class="runner-dust" src="' + fr.dust + '" alt="" aria-hidden="true" draggable="false">' +
-          '<img class="runner-sprite" src="' + fr.ready + '" alt="" aria-hidden="true" draggable="false">'
+          sheetMarkup(fr, 'runner-sprite')
         : '<div class="runner-avatar">' + S100.escapeHtml(r.char) + '</div>';
       runsHtml +=
         '<div class="lane-run' + (idx % 2 ? ' alt' : '') + '" data-runner="' + safeId + '">' +
-          '<div class="runner' + (r.isMe ? ' me' : '') + '" style="--lane-color:' + color + ';--ratio:0" data-pose="ready" data-frame="0">' +
+          '<div class="runner' + (r.isMe ? ' me' : '') + '" style="--lane-color:' + color + ';--ratio:0;--frame:0" data-pose="ready" data-frame="0">' +
             inner +
           '</div>' +
         '</div>';
@@ -142,18 +180,18 @@
     this._lanesEl.style.setProperty('--lanes', String(Math.max(1, racers.length)));
     var html = '';
     racers.forEach(function (r, idx) {
-      var color = S100.colorFor(r.colorIndex);
+      var color = laneColorFor(r, idx);
       var fr = runnerFrames(r, idx);
       var inner = fr
-        ? '<img class="mini-sprite" src="' + fr.ready + '" alt="" aria-hidden="true" draggable="false">'
-        : S100.escapeHtml(r.char);
+        ? sheetMarkup(fr, 'mini-sprite')
+        : '<span class="mini-fallback">' + S100.escapeHtml(r.char) + '</span>';
       html +=
         '<div class="mini-lane' + (r.isMe ? ' me' : '') + '" data-runner="' + S100.escapeHtml(r.id) + '" style="--lane-color:' + color + '">' +
           '<span class="mini-no">' + (idx + 1) + '</span>' +
           '<span class="mini-who"><span class="mini-emoji">' + S100.escapeHtml(r.char) + '</span><span class="mini-name">' + S100.escapeHtml(r.name) + '</span></span>' +
           '<div class="mini-run">' +
             '<span class="mini-marker" style="left:25%"></span><span class="mini-marker" style="left:50%"></span><span class="mini-marker" style="left:75%"></span>' +
-            '<div class="mini-runner" style="--ratio:0" data-pose="ready" data-frame="0">' + inner + '</div>' +
+            '<div class="mini-runner" style="--ratio:0;--frame:0" data-pose="ready" data-frame="0">' + inner + '</div>' +
           '</div>' +
           '<span class="mini-rank">–</span>' +
         '</div>';
@@ -179,43 +217,70 @@
       sprite: runner.querySelector('.runner-sprite, .mini-sprite'),
       pose: 'ready',
       frame: 0,
+      frameKey: 0,
       frameClock: 0,
       speed: 0,            // progress 비율(0~1) / 초 — 연타·전진 속도 추정치
       movingUntil: 0,      // 이 시각까지는 달리는 중으로 간주
-      lastMovePerf: 0,     // 마지막으로 progress가 증가한 시각
+      lastMovePerf: null,  // 마지막으로 progress가 증가한 시각 (멈추면 null로 초기화)
+      idleBasePerf: 0,     // 멈춘 직전 마지막 이동 시각 — 재시작 첫 탭의 gap 기준
       lastPerf: 0,
       lastRatio: 0,
-      runTimer: null,
-      hopTimer: null
+      ratioStr: '0',
+      rankText: '–',
+      runTimer: null,      // 달리기 표시 안전 해제 타이머
+      hopTimer: null,
+      hopAlt: false
     };
   };
 
-  /* ---------- 포즈(프레임) 바꾸기 ---------- */
+  /* ---------- 포즈(프레임) 바꾸기 — 스프라이트 시트 위에서 --frame만 이동 ---------- */
+  function frameIdFor(pose, frame) {
+    var map = frameIndexOf();
+    if (pose === 'run') return map.run[((frame % 4) + 4) % 4];
+    if (pose === 'win') return map.win[((frame % 2) + 2) % 2];
+    return map.ready;
+  }
+
   function setPose(el, pose, frame) {
     if (!el.frames || !el.sprite) return;
     if (el.pose === pose && el.frame === frame) return;
     el.pose = pose;
     el.frame = frame;
-    var src;
-    if (pose === 'run') src = el.frames.run[frame & 3];
-    else if (pose === 'win') src = el.frames.win[frame & 1];
-    else src = el.frames.ready;
-    if (el.sprite.getAttribute('src') !== src) el.sprite.setAttribute('src', src);
+    var fid = frameIdFor(pose, frame);
+    if (el.frameKey !== fid) {
+      el.frameKey = fid;
+      el.runner.style.setProperty('--frame', String(fid));
+    }
     el.runner.dataset.pose = pose;
     el.runner.dataset.frame = String(frame);
   }
 
   /* progress 증가 속도(연타 속도) → 프레임 전환 간격(ms)
-   *  예: 4%/s(느린 봇) ≈ 110ms, 8.7%/s(빠른 봇) ≈ 58ms, 12%/s 이상 ≈ 42ms */
+   *  예: 4%/s(느린 봇) ≈ 120ms, 8.7%/s(빠른 봇) ≈ 64ms, 12%/s 이상 ≈ 42ms */
   function frameIntervalFor(speedRatioPerSec) {
     var pct = speedRatioPerSec * 100;
     return Math.max(42, Math.min(170, 168 - pct * 12));
   }
 
+  /* hop 직후 달리기 표시(.running)를 update()가 멈춰 있어도 영구히 남기지 않는 안전 타이머 */
+  function scheduleRunStop(el) {
+    if (el.runTimer) clearTimeout(el.runTimer);
+    el.runTimer = setTimeout(function () {
+      el.runTimer = null;
+      if (el.row.classList.contains('finished')) return;
+      if (nowMs() < el.movingUntil) return;   // 그 사이 다시 달렸으면 update()가 관리
+      el.runner.classList.remove('running');
+      if (el.movingUntil > 0) el.idleBasePerf = el.movingUntil - HOP_HOLD_MS;
+      el.lastMovePerf = null;
+    }, HOP_HOLD_MS + 60);
+  }
+
   /* ---------- 공개 메서드 ---------- */
   Track.prototype.setRacers = function (racers) {
     this.racers = racers;
-    var sig = racers.map(function (r) { return r.id + ':' + r.char + ':' + r.colorIndex + ':' + r.name + ':' + (r.isMe ? '1' : '0'); }).join('|');
+    var sig = racers.map(function (r, i) {
+      return r.id + ':' + r.char + ':' + colorIndexFor(r, i) + ':' + r.name + ':' + (r.isMe ? '1' : '0');
+    }).join('|');
     if (sig === this._signature) return;
     this._signature = sig;
     if (this.variant === 'full') this._rebuildFull();
@@ -229,40 +294,65 @@
     order.forEach(function (r, i) { rankOf[r.id] = i + 1; });
     var t = nowMs();
 
+    // 출발 전(전원 0m·아무도 안 달림)에는 1등 글로우를 켜지 않음
+    var started = false;
+    for (var k = 0; k < racers.length; k++) {
+      if ((Number(racers[k].progress) || 0) > 0.01 || racers[k].finished) { started = true; break; }
+    }
+
     for (var i = 0; i < racers.length; i++) {
       var r = racers[i];
       var el = this._els.get(r.id);
       if (!el) continue;
       var ratio = S100.clamp((Number(r.progress) || 0) / 100, 0, 1);
-      el.runner.style.setProperty('--ratio', ratio.toFixed(4));
+
+      // --ratio: 이전에 쓴 값과 다를 때만 DOM 쓰기
+      var ratioStr = ratio.toFixed(4);
+      if (el.ratioStr !== ratioStr) {
+        el.ratioStr = ratioStr;
+        el.runner.style.setProperty('--ratio', ratioStr);
+      }
 
       var dt = el.lastPerf ? Math.min(90, Math.max(4, t - el.lastPerf)) : 16;
       el.lastPerf = t;
 
-      var prev = el.lastRatio || 0;
+      var prev = el.lastRatio;
       var delta = ratio - prev;
       var moved = delta > 0.00005 && !r.finished;
 
       if (moved) {
-        // 실제로 progress가 늘어난 간격으로 속도를 재면 연타 속도가 그대로 반영됨
-        var gap = el.lastMovePerf ? Math.max(16, t - el.lastMovePerf) : dt;
+        // 실제로 progress가 늘어난 간격(gap) 기준으로 순간 속도를 재고,
+        // gap에 비례한 가중치(gap/160, 최대 1)로 EMA를 갱신한다.
+        var rawGap;
+        if (el.lastMovePerf != null) rawGap = t - el.lastMovePerf;
+        else if (el.idleBasePerf) rawGap = t - el.idleBasePerf;
+        else rawGap = Math.max(dt, FIRST_GAP_MS);
+        var gap = Math.max(8, Math.min(MAX_GAP_MS, rawGap));
         var inst = delta / (gap / 1000);                 // 비율/초
-        el.speed += (inst - el.speed) * Math.min(1, dt / 130);
+        if (!isFinite(inst) || inst < 0) inst = 0;
+        if (inst > MAX_SPEED) inst = MAX_SPEED;          // 상한 클램프
+        var w = Math.min(1, gap / EMA_TAU_MS);
+        el.speed += (inst - el.speed) * w;
         el.lastMovePerf = t;
-        el.movingUntil = t + 280;
+        el.movingUntil = t + RUN_HOLD_MS;
         el.runner.classList.add('running');
       } else {
-        // 손을 멈추면 속도 추정치가 천천히 식음
-        el.speed *= Math.max(0, 1 - dt / 380);
+        // 손을 멈추면 실제 경과 시간(dt) 기준으로 속도 추정치가 식음
+        el.speed *= Math.exp(-dt / SPEED_TAU_MS);
+        if (el.speed < 0.0001) el.speed = 0;
         if (t > el.movingUntil) {
-          el.lastMovePerf = t;
+          // 멈춘 동안 lastMovePerf를 매 프레임 덮어쓰지 않고 비워 둔다 → 재시작 첫 탭 폭주 방지
+          if (el.movingUntil > 0) el.idleBasePerf = el.movingUntil - RUN_HOLD_MS;
+          el.lastMovePerf = null;
           if (el.runner.classList.contains('running')) el.runner.classList.remove('running');
         }
       }
       el.lastRatio = ratio;
 
-      if (r.finished) {
-        el.row.classList.add('finished');
+      var isFinished = !!r.finished;
+      el.row.classList.toggle('finished', isFinished);
+
+      if (isFinished) {
         el.runner.classList.remove('running');
         // 두 팔 번쩍 만세 2프레임 (기쁨 바운스)
         setPose(el, 'win', Math.floor(t / 300) % 2);
@@ -283,31 +373,43 @@
         if (el.pose !== 'run') setPose(el, 'run', el.frame);
       }
 
-      var rk = rankOf[r.id] || 0;
-      if (rk) el.row.classList.toggle('rank1', rk === 1);
+      // 순위: 출발 전엔 1등 글로우 없음 (rk===0이면 확실히 제거)
+      var rk = started ? (rankOf[r.id] || 0) : 0;
+      el.row.classList.toggle('rank1', rk === 1);
       if (el.rankEl) {
-        el.rankEl.textContent = (rk || '-') + '위';
+        var rankText = rk ? (rk + '위') : '–';
+        if (el.rankText !== rankText) {
+          el.rankText = rankText;
+          el.rankEl.textContent = rankText;
+        }
       }
     }
   };
 
-  /* 연타할 때 캐릭터가 콩 하고 튀어 오르고, 즉시 다음 달리기 프레임으로 */
+  /* 연타할 때 캐릭터가 콩 하고 튀어 오르고, 즉시 다음 달리기 프레임으로
+   *  - 강제 리플로우(void offsetWidth) 없이 hop-a / hop-b 클래스를 교대로 붙여 재시작 */
   Track.prototype.hop = function (id) {
     var el = this._els.get(id);
     if (!el) return;
     var runner = el.runner;
     var t = nowMs();
-    runner.classList.remove('hop');
-    void runner.offsetWidth; // 애니메이션 다시 시작
-    runner.classList.add('hop');
-    clearTimeout(el.hopTimer);
-    el.hopTimer = setTimeout(function () { runner.classList.remove('hop'); }, 110);
+
+    if (el.hopTimer) { clearTimeout(el.hopTimer); el.hopTimer = null; }
+    runner.classList.remove('hop-a', 'hop-b');
+    el.hopAlt = !el.hopAlt;
+    runner.classList.add(el.hopAlt ? 'hop-a' : 'hop-b');
+    el.hopTimer = setTimeout(function () {
+      el.hopTimer = null;
+      runner.classList.remove('hop-a', 'hop-b');
+    }, HOP_MS);
+
     if (!el.row.classList.contains('finished')) {
       runner.classList.add('running');
-      el.movingUntil = t + 320;
-      if (el.speed < 0.045) el.speed = 0.045;   // 연타 직후엔 바로 달리기 프레임이 보이게
+      el.movingUntil = t + HOP_HOLD_MS;
+      if (el.speed < 0.03) el.speed = 0.03;   // 연타 직후엔 바로 달리기 프레임이 보이게
       el.frameClock = 0;
       setPose(el, 'run', (el.frame + 1) % 4);
+      scheduleRunStop(el);
     }
   };
 
@@ -323,20 +425,27 @@
   Track.prototype.reset = function () {
     this.resetTape();
     this._els.forEach(function (el) {
-      clearTimeout(el.runTimer);
-      clearTimeout(el.hopTimer);
+      if (el.runTimer) clearTimeout(el.runTimer);
+      if (el.hopTimer) clearTimeout(el.hopTimer);
+      el.runTimer = null;
+      el.hopTimer = null;
       el.lastRatio = 0;
       el.lastPerf = 0;
-      el.lastMovePerf = 0;
+      el.lastMovePerf = null;
+      el.idleBasePerf = 0;
       el.movingUntil = 0;
       el.speed = 0;
       el.frameClock = 0;
+      el.ratioStr = '0';
+      el.rankText = '–';
       el.runner.style.setProperty('--ratio', '0');
-      el.runner.classList.remove('running', 'hop');
+      el.runner.classList.remove('running', 'hop-a', 'hop-b');
       el.row.classList.remove('finished', 'rank1');
       if (el.rankEl) el.rankEl.textContent = '–';
       el.pose = '';                 // 무조건 다시 ready로 그리도록
       el.frame = -1;
+      el.frameKey = -1;
+      el.runner.style.setProperty('--frame', '0');
       setPose(el, 'ready', 0);
     });
   };
