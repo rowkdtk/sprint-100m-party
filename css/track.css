@@ -16,11 +16,11 @@
   background: repeating-linear-gradient(90deg, #2f9e44 0 26px, #2b9440 26px 52px);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 16px 40px rgba(0, 0, 0, .3);
   --name-w: clamp(112px, 13.5vw, 224px);
-  --runner-w: clamp(30px, 5.4vh, 58px);
+  --runner-w: clamp(32px, 6vh, 62px);
 }
 /* 레인이 적을 때(2인 대결 등)는 캐릭터를 더 크게 */
-.track-full[data-lanes="2"] { --runner-w: clamp(48px, 11vh, 100px); --name-w: clamp(130px, 15vw, 230px); }
-.track-full[data-lanes="4"] { --runner-w: clamp(34px, 7vh, 68px); }
+.track-full[data-lanes="2"] { --runner-w: clamp(56px, 15vh, 150px); --name-w: clamp(130px, 15vw, 230px); }
+.track-full[data-lanes="4"] { --runner-w: clamp(36px, 8vh, 80px); }
 
 .track-ruler {
   display: grid;
@@ -155,17 +155,73 @@
 .track-full.tape-broken .tape-half.top { transform: translate(-52px, -36px) rotate(-58deg) scaleY(.55); opacity: 0; }
 .track-full.tape-broken .tape-half.bottom { transform: translate(-52px, 36px) rotate(58deg) scaleY(.55); opacity: 0; }
 
-/* 달리기 캐릭터 */
+/* 달리기 캐릭터 — 레트로 도트 스프라이트(js/pixel-runner.js, 20×22 픽셀 그리드) */
 .runner {
   position: absolute;
   top: 50%;
   left: calc((100% - var(--runner-w)) * var(--ratio, 0));
   width: var(--runner-w);
-  height: var(--runner-w);
+  height: calc(var(--runner-w) * 22 / 20);
   transform: translateY(-50%);
   z-index: 5;
   will-change: left;
+  pointer-events: none;
 }
+.runner-sprite {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .3));
+  transform-origin: 50% 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* 발밑 도트 먼지 퍼프 — 달릴 때만 */
+.runner-dust {
+  position: absolute;
+  right: 74%;
+  bottom: -8%;
+  width: 68%;
+  height: auto;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  transform-origin: 100% 60%;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .18));
+}
+.runner.running .runner-dust { animation: dustPuff .38s linear infinite; }
+@keyframes dustPuff {
+  0% { transform: translate(8%, 0) scale(.7); opacity: 0; }
+  30% { opacity: .95; }
+  100% { transform: translate(-40%, -10%) scale(1.1); opacity: 0; }
+}
+
+/* 1등 — 금빛 테두리 글로우 / 내 캐릭터(나) — 금빛 아우라 */
+.lane-run.rank1 .runner-sprite {
+  filter: drop-shadow(0 0 4px rgba(255, 209, 102, .95)) drop-shadow(0 0 8px rgba(255, 183, 3, .55)) drop-shadow(0 2px 0 rgba(0, 0, 0, .3));
+}
+.runner.me .runner-sprite {
+  filter: drop-shadow(0 0 3px rgba(255, 213, 105, 1)) drop-shadow(0 0 7px rgba(255, 183, 3, .8)) drop-shadow(0 2px 0 rgba(0, 0, 0, .3));
+}
+
+/* 달리기 바운스 · 연타 콩 */
+.runner.running .runner-sprite { animation: pixelRunBob .16s infinite alternate ease-in-out; }
+.runner.hop .runner-sprite { animation: pixelHop .12s ease-out; }
+@keyframes pixelRunBob { from { transform: translateY(0); } to { transform: translateY(-6%); } }
+@keyframes pixelHop {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-20%) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* 폴백: pixel-runner.js가 없을 때만 쓰는 원형 이모지 토큰 */
 .runner-avatar {
   position: relative;
   z-index: 2;
@@ -181,31 +237,6 @@
   line-height: 1;
   box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
 }
-.runner.me .runner-avatar { box-shadow: 0 0 0 4px rgba(255, 209, 102, .85), 0 4px 10px rgba(0, 0, 0, .35); }
-.runner-feet {
-  position: absolute;
-  left: 50%;
-  bottom: -10%;
-  transform: translateX(-50%);
-  width: 64%;
-  display: flex;
-  justify-content: space-between;
-  z-index: 1;
-}
-.runner-foot {
-  width: 42%;
-  height: calc(var(--runner-w) * .24);
-  background: #1a1d24;
-  border: 2px solid #fff;
-  border-radius: 999px;
-}
-.runner.running .runner-avatar { animation: runnerBob .18s infinite alternate ease-in-out; }
-.runner.running .runner-foot.l { animation: footStep .18s infinite alternate ease-in-out; }
-.runner.running .runner-foot.r { animation: footStep .18s infinite alternate-reverse ease-in-out; }
-.runner.hop .runner-avatar { transform: translateY(-16%) scale(1.08) rotate(-5deg); }
-.runner.hop .runner-foot { transform: translateY(-30%); }
-@keyframes runnerBob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-7%) rotate(2deg); } }
-@keyframes footStep { from { transform: translateY(0); } to { transform: translateY(-55%); } }
 
 /* ===================== 폰 미니 트랙 ===================== */
 .mini-track {
@@ -291,21 +322,39 @@
 .mini-runner {
   position: absolute;
   top: 50%;
-  left: calc((100% - 18px) * var(--ratio, 0));
-  width: 18px; height: 18px;
+  left: calc((100% - 20px) * var(--ratio, 0));
+  width: 20px; height: 22px;
   transform: translateY(-50%);
-  border-radius: 50%;
-  background: var(--lane-color, #fff);
-  border: 1.5px solid #fff;
   display: flex; align-items: center; justify-content: center;
-  font-size: 10px; line-height: 1;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .45);
+  font-size: 10px; line-height: 1;   /* 폴백 이모지용 */
   will-change: left;
   z-index: 2;
+  pointer-events: none;
 }
-.mini-runner.running { animation: miniBob .18s infinite alternate ease-in-out; }
-.mini-runner.hop { transform: translateY(-50%) scale(1.25); }
-@keyframes miniBob { from { margin-top: 0; } to { margin-top: -3px; } }
+.mini-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .5));
+  transform-origin: 50% 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.mini-lane.rank1 .mini-sprite {
+  filter: drop-shadow(0 0 2px rgba(255, 209, 102, .95)) drop-shadow(0 1px 0 rgba(0, 0, 0, .5));
+}
+.mini-lane.me .mini-sprite {
+  filter: drop-shadow(0 0 2px rgba(255, 213, 105, 1)) drop-shadow(0 1px 0 rgba(0, 0, 0, .5));
+}
+.mini-runner.hop .mini-sprite { animation: pixelHopMini .12s ease-out; }
+@keyframes pixelHopMini {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-18%) scale(1.12); }
+  100% { transform: translateY(0) scale(1); }
+}
 
 .mini-rank {
   font-size: 9px;
@@ -318,6 +367,7 @@
 .mini-lane.rank1 .mini-rank { color: #ffd166; }
 .mini-lane.finished .mini-rank { color: #7ee787; }
 .mini-lane.finished .mini-runner { animation: none; }
+.mini-lane.rank1 .mini-rank { font-weight: 900; }
 
 /* 모바일 세로 화면에서 .track-full 이름칸 축소 -> 달리는 트랙 폭 확보 */
 @media (max-width: 760px) {
