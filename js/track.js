@@ -26,6 +26,7 @@
   var RUN_HOLD_MS = 280;    // 마지막 progress 증가 뒤 이 시간까지는 달리는 중으로 간주
   var HOP_HOLD_MS = 320;    // hop 직후 달리기 프레임 유지 시간
   var HOP_MS = 120;         // CSS @keyframes pixelHopA/B 지속시간과 정확히 일치
+  var HOP_THROTTLE_MS = 40; // 초고속 연타·동일 프레임 2회 호출 시 hop 애니메이션 상쇄 방지
   var MAX_SPEED = 0.45;     // 추정 속도 상한 (비율/초 = 45%/초)
   var SPEED_TAU_MS = 260;   // 손을 멈췄을 때 속도 추정치 감쇠 시정수
   var EMA_TAU_MS = 160;     // gap 기반 EMA 가중치 기준 (gap/160, 최대 1)
@@ -111,6 +112,15 @@
     this._runsEl = this.root.querySelector('.lane-runs');
   };
 
+  Track.prototype._clearAllTimers = function () {
+    this._els.forEach(function (el) {
+      if (el.runTimer) clearTimeout(el.runTimer);
+      if (el.hopTimer) clearTimeout(el.hopTimer);
+      el.runTimer = null;
+      el.hopTimer = null;
+    });
+  };
+
   function sheetMarkup(fr, cls) {
     return '<div class="' + cls + '-wrap"><img class="' + cls + '" src="' + fr.sheetUrl +
       '" alt="" aria-hidden="true" draggable="false"></div>';
@@ -118,6 +128,7 @@
 
   Track.prototype._rebuildFull = function () {
     var racers = this.racers;
+    this._clearAllTimers();
     this._els.clear();
     // 예전 레인 행만 지우고 마커/결승선은 유지
     S100.$$('.lane-run', this._runsEl).forEach(function (n) { n.remove(); });
@@ -176,6 +187,7 @@
 
   Track.prototype._rebuildMini = function () {
     var racers = this.racers;
+    this._clearAllTimers();
     this._els.clear();
     this._lanesEl.style.setProperty('--lanes', String(Math.max(1, racers.length)));
     var html = '';
@@ -229,7 +241,8 @@
       rankText: '–',
       runTimer: null,      // 달리기 표시 안전 해제 타이머
       hopTimer: null,
-      hopAlt: false
+      hopAlt: false,
+      lastHopPerf: 0
     };
   };
 
@@ -268,9 +281,9 @@
     el.runTimer = setTimeout(function () {
       el.runTimer = null;
       if (el.row.classList.contains('finished')) return;
-      if (nowMs() < el.movingUntil) return;   // 그 사이 다시 달렸으면 update()가 관리
+      if (nowMs() < el.movingUntil) return;
       el.runner.classList.remove('running');
-      if (el.movingUntil > 0) el.idleBasePerf = el.movingUntil - HOP_HOLD_MS;
+      if (el.lastMovePerf != null) el.idleBasePerf = el.lastMovePerf;
       el.lastMovePerf = null;
     }, HOP_HOLD_MS + 60);
   }
@@ -313,7 +326,8 @@
         el.runner.style.setProperty('--ratio', ratioStr);
       }
 
-      var dt = el.lastPerf ? Math.min(90, Math.max(4, t - el.lastPerf)) : 16;
+      var rawDt = el.lastPerf ? Math.max(0, t - el.lastPerf) : 16;
+      var dt = Math.min(90, Math.max(4, rawDt));
       el.lastPerf = t;
 
       var prev = el.lastRatio;
@@ -321,28 +335,26 @@
       var moved = delta > 0.00005 && !r.finished;
 
       if (moved) {
-        // 실제로 progress가 늘어난 간격(gap) 기준으로 순간 속도를 재고,
-        // gap에 비례한 가중치(gap/160, 최대 1)로 EMA를 갱신한다.
         var rawGap;
         if (el.lastMovePerf != null) rawGap = t - el.lastMovePerf;
         else if (el.idleBasePerf) rawGap = t - el.idleBasePerf;
         else rawGap = Math.max(dt, FIRST_GAP_MS);
         var gap = Math.max(8, Math.min(MAX_GAP_MS, rawGap));
-        var inst = delta / (gap / 1000);                 // 비율/초
+        var inst = delta / (gap / 1000);
         if (!isFinite(inst) || inst < 0) inst = 0;
-        if (inst > MAX_SPEED) inst = MAX_SPEED;          // 상한 클램프
+        if (inst > MAX_SPEED) inst = MAX_SPEED;
         var w = Math.min(1, gap / EMA_TAU_MS);
         el.speed += (inst - el.speed) * w;
         el.lastMovePerf = t;
+        el.idleBasePerf = t;
         el.movingUntil = t + RUN_HOLD_MS;
         el.runner.classList.add('running');
       } else {
-        // 손을 멈추면 실제 경과 시간(dt) 기준으로 속도 추정치가 식음
-        el.speed *= Math.exp(-dt / SPEED_TAU_MS);
+        // 감쇠는 클램프 없는 실제 경과 시간(rawDt) 기준 → 탭 복귀·지연 후 속도 잔존 방지
+        el.speed *= Math.exp(-rawDt / SPEED_TAU_MS);
         if (el.speed < 0.0001) el.speed = 0;
         if (t > el.movingUntil) {
-          // 멈춘 동안 lastMovePerf를 매 프레임 덮어쓰지 않고 비워 둔다 → 재시작 첫 탭 폭주 방지
-          if (el.movingUntil > 0) el.idleBasePerf = el.movingUntil - RUN_HOLD_MS;
+          if (el.lastMovePerf != null) el.idleBasePerf = el.lastMovePerf;
           el.lastMovePerf = null;
           if (el.runner.classList.contains('running')) el.runner.classList.remove('running');
         }
@@ -390,27 +402,28 @@
    *  - 강제 리플로우(void offsetWidth) 없이 hop-a / hop-b 클래스를 교대로 붙여 재시작 */
   Track.prototype.hop = function (id) {
     var el = this._els.get(id);
-    if (!el) return;
+    if (!el || el.row.classList.contains('finished')) return;
     var runner = el.runner;
     var t = nowMs();
 
-    if (el.hopTimer) { clearTimeout(el.hopTimer); el.hopTimer = null; }
-    runner.classList.remove('hop-a', 'hop-b');
-    el.hopAlt = !el.hopAlt;
-    runner.classList.add(el.hopAlt ? 'hop-a' : 'hop-b');
-    el.hopTimer = setTimeout(function () {
-      el.hopTimer = null;
+    if (t - el.lastHopPerf >= HOP_THROTTLE_MS) {
+      el.lastHopPerf = t;
+      if (el.hopTimer) { clearTimeout(el.hopTimer); el.hopTimer = null; }
       runner.classList.remove('hop-a', 'hop-b');
-    }, HOP_MS);
-
-    if (!el.row.classList.contains('finished')) {
-      runner.classList.add('running');
-      el.movingUntil = t + HOP_HOLD_MS;
-      if (el.speed < 0.03) el.speed = 0.03;   // 연타 직후엔 바로 달리기 프레임이 보이게
-      el.frameClock = 0;
-      setPose(el, 'run', (el.frame + 1) % 4);
-      scheduleRunStop(el);
+      el.hopAlt = !el.hopAlt;
+      runner.classList.add(el.hopAlt ? 'hop-a' : 'hop-b');
+      el.hopTimer = setTimeout(function () {
+        el.hopTimer = null;
+        runner.classList.remove('hop-a', 'hop-b');
+      }, HOP_MS);
     }
+
+    runner.classList.add('running');
+    el.movingUntil = t + HOP_HOLD_MS;
+    if (el.speed < 0.03) el.speed = 0.03;
+    el.frameClock = 0;
+    setPose(el, 'run', (el.frame + 1) % 4);
+    scheduleRunStop(el);
   };
 
   Track.prototype.breakTape = function () {
@@ -433,6 +446,7 @@
       el.lastPerf = 0;
       el.lastMovePerf = null;
       el.idleBasePerf = 0;
+      el.lastHopPerf = 0;
       el.movingUntil = 0;
       el.speed = 0;
       el.frameClock = 0;
@@ -442,10 +456,9 @@
       el.runner.classList.remove('running', 'hop-a', 'hop-b');
       el.row.classList.remove('finished', 'rank1');
       if (el.rankEl) el.rankEl.textContent = '–';
-      el.pose = '';                 // 무조건 다시 ready로 그리도록
+      el.pose = '';
       el.frame = -1;
       el.frameKey = -1;
-      el.runner.style.setProperty('--frame', '0');
       setPose(el, 'ready', 0);
     });
   };

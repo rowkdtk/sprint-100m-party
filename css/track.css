@@ -165,7 +165,7 @@
 
 /* ---------- 달리기 캐릭터 (스프라이트 시트 20×23 × 7프레임) ---------- */
 .runner {
-  --runner-h: calc(var(--runner-w) * 23 / 20);
+  --runner-h: calc(var(--runner-w) * 23 / 22);
   position: absolute;
   top: 50%;
   left: calc((100% - var(--runner-w)) * var(--ratio, 0));
@@ -173,7 +173,6 @@
   height: var(--runner-h);
   margin-top: calc(var(--runner-h) * -0.5);
   z-index: 5;
-  will-change: left;
   pointer-events: none;
   transform-origin: 50% 85%;
 }
@@ -193,7 +192,7 @@
   width: 700%;
   max-width: none;
   height: 100%;
-  transform: translateX(calc(var(--frame, 0) * -14.285714%));
+  transform: translateX(calc(var(--frame, 0) * -100% / 7));
   image-rendering: -webkit-optimize-contrast;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
@@ -242,21 +241,23 @@
   100% { transform: translate(-40%, -10%) scale(1.1); opacity: 0; }
 }
 
-/* 1등 — 골드 글로우 / 나(me) — 시안·화이트 이중 아우라 (색을 확 갈라 구분) */
+/* 1등 — 화이트+골드 림(주황 트랙 시인성 확보) / 나(me) — 화이트+시안 림 (2중 필터로 Safari 경량화) */
 .lane-run.rank1 .runner-sprite-wrap {
-  filter: drop-shadow(0 0 3px rgba(255, 209, 102, .98)) drop-shadow(0 0 6px rgba(255, 183, 3, .8)) drop-shadow(0 1px 0 rgba(0, 0, 0, .65));
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 5px #ffd166);
 }
 .runner.me .runner-sprite-wrap {
-  filter: drop-shadow(0 0 2px #00f5d4) drop-shadow(0 0 5px rgba(0, 245, 212, .95)) drop-shadow(0 0 2px #ffffff) drop-shadow(0 1px 0 rgba(0, 0, 0, .65));
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 5px #00f5d4);
 }
 .lane-run.rank1 .runner.me .runner-sprite-wrap {
-  filter: drop-shadow(0 0 3px #ffd166) drop-shadow(0 0 6px #00f5d4) drop-shadow(0 0 2px #ffffff) drop-shadow(0 1px 0 rgba(0, 0, 0, .65));
+  filter: drop-shadow(0 0 2px #ffd166) drop-shadow(0 0 5px #00f5d4);
 }
 
 /* 달리기 바운스(.running, wrap) · 연타 콩(hop-a / hop-b, .runner) — 레이어 분리로 서로 안 덮음 */
 .runner.running .runner-sprite-wrap { animation: pixelRunBob .16s infinite alternate ease-in-out; }
 .runner.hop-a { animation: pixelHopA .12s ease-out; }
 .runner.hop-b { animation: pixelHopB .12s ease-out; }
+.lane-run.finished .runner,
+.lane-run.finished .runner-sprite-wrap { animation: none; }
 @keyframes pixelRunBob { from { transform: translateY(0); } to { transform: translateY(-6%); } }
 @keyframes pixelHopA {
   0% { transform: translateY(0) scale(1); }
@@ -357,7 +358,7 @@
 /* 미니 레이서: 기본 px 폴백 + (지원 브라우저) 레인 높이에 비례해 자동 축소 */
 .mini-runner {
   --mini-rw: 18px;
-  --mini-rh: calc(var(--mini-rw) * 23 / 20);
+  --mini-rh: calc(var(--mini-rw) * 23 / 22);
   position: absolute;
   top: 50%;
   left: calc((100% - var(--mini-rw)) * var(--ratio, 0));
@@ -367,7 +368,7 @@
   z-index: 2;
   pointer-events: none;
   transform-origin: 50% 85%;
-  font-size: 10px; line-height: 1;   /* 폴백 이모지용 */
+  font-size: 10px; line-height: 1;
 }
 .mini-sprite-wrap {
   position: absolute;
@@ -382,7 +383,7 @@
   width: 700%;
   max-width: none;
   height: 100%;
-  transform: translateX(calc(var(--frame, 0) * -14.285714%));
+  transform: translateX(calc(var(--frame, 0) * -100% / 7));
   image-rendering: -webkit-optimize-contrast;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
@@ -393,13 +394,13 @@
   pointer-events: none;
 }
 .mini-lane.rank1 .mini-sprite-wrap {
-  filter: drop-shadow(0 0 2px rgba(255, 209, 102, .98)) drop-shadow(0 1px 0 rgba(0, 0, 0, .55));
+  filter: drop-shadow(0 0 1.5px #ffffff) drop-shadow(0 0 3px #ffd166);
 }
 .mini-lane.me .mini-sprite-wrap {
-  filter: drop-shadow(0 0 1.5px #00f5d4) drop-shadow(0 0 3px rgba(0, 245, 212, .9)) drop-shadow(0 1px 0 rgba(0, 0, 0, .55));
+  filter: drop-shadow(0 0 1.5px #ffffff) drop-shadow(0 0 3px #00f5d4);
 }
 .mini-lane.me.rank1 .mini-sprite-wrap {
-  filter: drop-shadow(0 0 2px #ffd166) drop-shadow(0 0 3px #00f5d4) drop-shadow(0 1px 0 rgba(0, 0, 0, .55));
+  filter: drop-shadow(0 0 1.5px #ffd166) drop-shadow(0 0 3px #00f5d4);
 }
 
 .mini-runner.running .mini-sprite-wrap { animation: pixelRunBobMini .16s infinite alternate ease-in-out; }
@@ -445,15 +446,15 @@
 .mini-lane.finished .mini-sprite-wrap { animation: none; }
 .mini-lane.finished .mini-runner { animation: none; }
 
-/* 레인 높이에 맞춰 미니 스프라이트 자동 축소 (360×640 등 낮은 폰에서 겹침/잘림 방지) */
-@supports (height: 1cqh) {
+/* 레인 높이에 맞춰 미니 스프라이트 자동 축소 (바운스+hop 시 상단 잘림 방지) */
+@supports (container-type: size) and (height: 1cqh) {
   .mini-run { container-type: size; }
   .mini-runner {
-    height: 84cqh;
+    height: 76cqh;
     width: auto;
-    aspect-ratio: 20 / 23;
-    margin-top: -42cqh;
-    left: calc((100% - 84cqh * 20 / 23) * var(--ratio, 0));
+    aspect-ratio: 22 / 23;
+    margin-top: -36cqh;
+    left: calc((100% - 76cqh * 22 / 23) * var(--ratio, 0));
   }
 }
 
