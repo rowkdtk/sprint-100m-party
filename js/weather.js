@@ -17,6 +17,8 @@
    V3.3: 체감온도 여름(5~9월)/겨울(10~4월) 월 기준 전환·역클램프 제거·결측 null 처리, 실황 무강수 시
          ECMWF 강수코드 폴백 차단, kmaMapEntryNow ±2시간 상한, 메인 카드 관측 시각·실패 폴백 배지·상태 칩,
          부분 실패(warn)·대기(idle) 상태, 즐겨찾기 빈 배열 [] 보존, 숫자·마이그레이션·캐시 v2·오류 마스킹 방어
+   V3.4: js/sun-calc.js(태양 고도각 NOAA 2-Pass)로 골든아워·시민박명 시간대 표시(#dc-light) +
+         DJI Air 3·RC 2 비행 전 체크리스트(기본 접힘·3시간·자정 TTL·localStorage 메모리 폴백). judge() 판정은 그대로
    ============================================================ */
 (function () {
   'use strict';
@@ -2663,6 +2665,60 @@
     return v == null ? '—' : windText(v);
   }
 
+  /* V3.4 — #dc-space 하단 빛 시간대 렌더 (드론 슬라이더 이동 시 renderCards에서 함께 호출)
+     · 태양 고도각 계산은 js/sun-calc.js(WxSunCalc), 일출·일몰 표시는 Open-Meteo(daySun) 우선
+     · judge() 판정은 건드리지 않는다 — 이 블록은 보조 태그만 표시 */
+  function renderSolarLight(dateStr, checkHhmm, sunOm, cloudPct) {
+    var box = q('dc-light');
+    if (!box) return;
+    var SC = window.WxSunCalc;
+    if (!SC || typeof SC.calcSolarEvents !== 'function') { box.hidden = true; return; }
+    // Open-Meteo 응답에 utc_offset_seconds가 저장돼 있다면 사용, 없으면 KST(540)
+    var tzSec = (state.current && typeof state.current.utc_offset_seconds === 'number')
+      ? state.current.utc_offset_seconds : null;
+    var tzMin = tzSec != null ? Math.round(tzSec / 60) : 540;
+    var solar = SC.calcSolarEvents(dateStr, state.lat, state.lon, tzMin);
+    if (!solar) { box.hidden = true; return; }
+
+    var srTxt = (sunOm && sunOm.sunrise) ? sunOm.sunrise : solar.sunrise;
+    var ssTxt = (sunOm && sunOm.sunset) ? sunOm.sunset : solar.sunset;
+    var srMin = hhmmToMin(srTxt);
+    var ssMin = hhmmToMin(ssTxt);
+
+    var dawnEl = q('dc-dawn');
+    var amEl = q('dc-gold-am');
+    var pmEl = q('dc-gold-pm');
+    var duskEl = q('dc-dusk');
+    var tagEl = q('dc-light-tag');
+
+    if (dawnEl) dawnEl.textContent = (solar.dawn && srTxt) ? (solar.dawn + ' ~ ' + srTxt) : '—';
+    if (amEl) {
+      amEl.textContent = (srTxt && solar.goldAmEnd && srMin != null &&
+        solar.goldAmEndMin != null && Math.round(solar.goldAmEndMin) > srMin)
+        ? (srTxt + ' ~ ' + solar.goldAmEnd) : '—';
+    }
+    if (pmEl) {
+      pmEl.textContent = (solar.goldPmStart && ssTxt && ssMin != null &&
+        solar.goldPmStartMin != null && Math.round(solar.goldPmStartMin) < ssMin)
+        ? (solar.goldPmStart + ' ~ ' + ssTxt) : '—';
+    }
+    if (duskEl) duskEl.textContent = (ssTxt && solar.dusk) ? (ssTxt + ' ~ ' + solar.dusk) : '—';
+
+    if (tagEl) {
+      var badge = SC.getLightBadge(checkHhmm, sunOm, solar, cloudPct);
+      if (badge) {
+        tagEl.hidden = false;
+        tagEl.className = 'dc-light-tag ' + badge.cls;
+        tagEl.textContent = badge.text;
+      } else {
+        tagEl.hidden = true;
+        tagEl.className = 'dc-light-tag';
+        tagEl.textContent = '';
+      }
+    }
+    box.hidden = false;
+  }
+
   function renderCards(item) {
     var m = item.merged;
 
@@ -2809,6 +2865,14 @@
       (item.isNow ? '지금 이 시각 판정에 반영합니다.' : '실시간 값이라 <b>현재 시각 판정에만</b> 반영하고, 이 미래 시각 판정에는 넣지 않습니다.') +
       ' 사천공항 관제권(반경 9.3km) 인접 — 반경 안에서는 비행 전 관제 협의가 필요합니다.</p>';
     setCard('dc-space', kpHtml);
+
+    // V3.4: 슬라이더 선택 시각의 빛 시간대(골든아워·시민박명) — 일출·일몰 기준은 merge()와 같은 Open-Meteo(daySun)
+    var lightHhmm = pad2(item.hh) + ':00';
+    if (item.isNow) {
+      var lightNow = kstNow();
+      lightHhmm = pad2(lightNow.hh) + ':' + pad2(lightNow.mm);
+    }
+    renderSolarLight(item.date, lightHhmm, daySun(item.date), m.cloud);
   }
 
   function renderTimeline() {
@@ -3937,10 +4001,161 @@
     });
   }
 
+  /* ============================================================
+     V3.4 — DJI Air 3 + RC 2 비행 전 체크리스트 (기본 접힘 · 3시간 TTL)
+     · 당일 날짜 변경 또는 마지막 체크 후 3시간 경과 시 자동 초기화
+     · localStorage가 막힌 환경은 메모리 폴백 · DOM은 createElement + textContent만 사용
+     ============================================================ */
+  var PREFLIGHT_KEY = 'wx.preflight.v1';
+  var PREFLIGHT_TTL = 3 * 60 * 60 * 1000; // 3시간 자동 만료
+  var PREFLIGHT_ITEMS = [
+    { id: 'airspace', label: '공역·비행승인(드론원스톱) & 일몰 전 착륙 시각 확인' },
+    { id: 'power',    label: '기체 배터리 · RC 2 충전량 · microSD 장착/용량 확인' },
+    { id: 'hardware', label: '프로펠러 결착·손상 점검 & 짐벌 커버 제거' },
+    { id: 'site',     label: '주변 고압선·장애물·인파 이격 및 이착륙장 확보' },
+    { id: 'rth',      label: 'GPS 수신(홈포인트 갱신) & RTH 고도 설정' },
+    { id: 'weather',  label: '현장 실시간 바람·돌풍·강수 최종 확인' }
+  ];
+
+  var preflightMem = null; // localStorage 차단 시 메모리 폴백
+
+  /* KST 날짜('YYYY-MM-DD') — kstNow()의 Asia/Seoul 날짜를 재사용, 실패 시 UTC+9 산술 폴백 */
+  function kstDateStr() {
+    try {
+      var n = kstNow();
+      if (n && n.date) return n.date;
+    } catch (e) { /* fallback */ }
+    var d = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+
+  function loadPreflight() {
+    var today = kstDateStr();
+    var nowMs = Date.now();
+    var raw = null;
+    var lsOk = true;
+    try { raw = localStorage.getItem(PREFLIGHT_KEY); } catch (e) { lsOk = false; raw = null; }
+    var data = null;
+    if (!lsOk) {
+      // localStorage가 막힌 환경에서만 메모리 폴백을 신뢰한다
+      data = preflightMem;
+    } else if (raw) {
+      try { data = JSON.parse(raw); } catch (e2) { data = null; }
+    }
+    if (!data || data.date !== today || typeof data.updatedAt !== 'number' ||
+        (nowMs - data.updatedAt) > PREFLIGHT_TTL || !data.checked || typeof data.checked !== 'object') {
+      var fresh = { date: today, updatedAt: 0, checked: {} };
+      try { if (lsOk && raw) localStorage.removeItem(PREFLIGHT_KEY); } catch (e3) { /* noop */ }
+      preflightMem = fresh;
+      return fresh;
+    }
+    preflightMem = data;
+    return data;
+  }
+
+  function savePreflight(data) {
+    preflightMem = data;
+    try { localStorage.setItem(PREFLIGHT_KEY, JSON.stringify(data)); } catch (e) { /* noop */ }
+  }
+
+  function resetPreflight() {
+    var fresh = { date: kstDateStr(), updatedAt: 0, checked: {} };
+    preflightMem = fresh;
+    try { localStorage.removeItem(PREFLIGHT_KEY); } catch (e) { /* noop */ }
+    renderPreflight();
+  }
+
+  function togglePreflightItem(id) {
+    var data = loadPreflight();
+    if (data.checked[id]) delete data.checked[id];
+    else data.checked[id] = true;
+    data.date = kstDateStr();
+    data.updatedAt = Date.now();
+    savePreflight(data);
+    renderPreflight();
+  }
+
+  function renderPreflight() {
+    var listEl = q('pf-list');
+    var statEl = q('pf-stat');
+    var cardEl = q('preflight-card');
+    var resetBtn = q('pf-reset');
+    if (!listEl || !statEl) return;
+
+    var data = loadPreflight();
+    var total = PREFLIGHT_ITEMS.length;
+    var done = 0;
+
+    listEl.textContent = '';
+    PREFLIGHT_ITEMS.forEach(function (item) {
+      var isOn = !!data.checked[item.id];
+      if (isOn) done++;
+
+      var li = document.createElement('li');
+      li.className = 'pf-item' + (isOn ? ' is-done' : '');
+
+      var label = document.createElement('label');
+      label.className = 'pf-row';
+
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'pf-cb';
+      cb.checked = isOn;
+      cb.setAttribute('data-pf-id', item.id);
+
+      var txt = document.createElement('span');
+      txt.className = 'pf-txt';
+      txt.textContent = item.label;
+
+      label.appendChild(cb);
+      label.appendChild(txt);
+      li.appendChild(label);
+      listEl.appendChild(li);
+    });
+
+    var allDone = done === total;
+    statEl.textContent = allDone ? ('점검 완료 ' + done + '/' + total) : (done + '/' + total);
+    statEl.className = 'pf-stat' + (allDone ? ' is-done' : '');
+    if (cardEl) cardEl.classList.toggle('is-complete', allDone);
+    if (resetBtn) resetBtn.hidden = (done === 0);
+  }
+
+  function bindPreflight() {
+    var toggleBtn = q('pf-toggle');
+    var bodyEl = q('pf-body');
+    var listEl = q('pf-list');
+    var resetBtn = q('pf-reset');
+
+    if (toggleBtn && bodyEl) {
+      toggleBtn.addEventListener('click', function () {
+        var open = bodyEl.hidden;
+        bodyEl.hidden = !open;
+        toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) renderPreflight(); // 열 때마다 3시간 TTL 만료 재검사
+      });
+    }
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        resetPreflight();
+      });
+    }
+    if (listEl) {
+      listEl.addEventListener('change', function (e) {
+        var t = e.target;
+        var id = t && t.getAttribute ? t.getAttribute('data-pf-id') : null;
+        if (id) togglePreflightItem(id);
+      });
+    }
+    // 백그라운드에서 돌아오면 TTL 만료·날짜 변경을 즉시 반영
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) renderPreflight(); });
+    renderPreflight();
+  }
+
   /* ---------------- 진단용 훅 (오류 수집) ---------------- */
 
   window.__wx = {
-    errors: [], dbg: [], state: state, version: 'v3.3',
+    errors: [], dbg: [], state: state, version: 'v3.4',
     // V3.1: BYOK 키는 노출하지 않는다 — 키 등록 여부(불리언)만 허용
     hasKmaKey: function () { return !!kmaApiKey; },
     // QA용 손잡이: 시계열 재계산·현재 카드 다시 그리기 (라이브 점검에서 사용)
@@ -3967,6 +4182,10 @@
     loadFavs: loadFavs,
     readLast: readLast,
     isFiniteNum: isFiniteNum,
+    // V3.4 QA 훅 — 태양 고도각·빛 배지 (js/sun-calc.js)
+    calcSolarEvents: (window.WxSunCalc && window.WxSunCalc.calcSolarEvents) || null,
+    getLightBadge: (window.WxSunCalc && window.WxSunCalc.getLightBadge) || null,
+    renderSolarLight: renderSolarLight,
     kmaGrids: function () {
       var o = {};
       QUICK_IDS.forEach(function (id) {
@@ -3995,6 +4214,7 @@
     kmaApiKey = readKmaKey();   // BYOK 키는 localStorage에서만 읽어 클로저 변수에만 둔다
 
     bind();
+    bindPreflight();   // V3.4: 비행 전 체크리스트 이벤트 1회만 연결
     renderKmaSettings(false);
     renderKmaStatus();
     state.favs = loadFavs();

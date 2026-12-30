@@ -1183,3 +1183,91 @@ html[data-theme="light"] .wx-pwa-note b{ color:#4a3200; }
   .now-kma-chip{ font-size:9px; padding:2px 6px; }
   .now-rise{ font-size:10px; }
 }
+
+/* ============================================================
+   V3.4 — 빛 시간대(골든아워·시민박명) & 비행 전 체크리스트
+   ============================================================ */
+
+/* #dc-light — #dc-space 카드의 .d-body 바깥 형제 (setCard가 지우지 않음) */
+.dc-light{
+  margin-top:10px; padding-top:10px;
+  border-top:1px dashed var(--line);
+  min-width:0;
+}
+.dc-light[hidden]{ display:none; }
+.dc-light-head{
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  margin-bottom:6px;
+}
+.dc-light-title{ font-size:11px; font-weight:800; color:var(--dim); }
+.dc-light-tag{
+  font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:999px;
+  white-space:nowrap;
+}
+.dc-light-tag[hidden]{ display:none; }
+.dc-light-tag.is-gold{ color:#fde68a; background:rgba(245,158,11,.16); border:1px solid rgba(245,158,11,.45); }
+.dc-light-tag.is-gold-dim{ color:#cbd5e1; background:rgba(148,163,184,.14); border:1px solid rgba(148,163,184,.35); }
+.dc-light-tag.is-twilight{ color:#fecaca; background:rgba(248,113,113,.16); border:1px solid rgba(248,113,113,.5); }
+
+.dc-light-grid{ display:flex; flex-direction:column; gap:4px; }
+.dc-light-row{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:11.5px; line-height:1.35; min-width:0;
+}
+.dc-light-row span{ color:var(--dim); }
+.dc-light-row b{ white-space:nowrap; font-variant-numeric:tabular-nums; }
+.dc-light-row em{
+  font-style:normal; font-size:10px; font-weight:800;
+  padding:1px 5px; border-radius:4px; margin-left:4px;
+  color:#fca5a5; background:rgba(248,113,113,.14);
+}
+.dc-light-row.is-gold b{ color:#fcd34d; }
+.dc-light-row.is-warn b{ color:#fca5a5; }
+.dc-light-note{ margin:6px 0 0; font-size:10.5px; line-height:1.4; color:var(--dim); opacity:.9; word-break:keep-all; overflow-wrap:break-word; }
+
+/* 체크리스트 아코디언 (.wx-card.pf-card로 wx-card 여백 덮어쓰기 · 터치 타깃 최소 44px) */
+.wx-card.pf-card{ padding:0; overflow:hidden; }
+.pf-head{ display:flex; align-items:center; gap:4px; padding:2px 8px 2px 2px; }
+.pf-toggle{
+  flex:1 1 auto; min-width:0; min-height:44px; padding:8px 10px;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:none; border:0; color:var(--txt); font:inherit; text-align:left; cursor:pointer;
+}
+.pf-title-wrap{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+.pf-title-wrap strong{ font-size:13.5px; }
+.pf-stat{
+  font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;
+  color:var(--dim); background:rgba(148,163,184,.14); border:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+.pf-stat.is-done{ color:#34d399; background:rgba(52,211,153,.14); border-color:rgba(52,211,153,.45); }
+.pf-caret{ font-size:12px; color:var(--dim); transition:transform .18s ease; }
+.pf-toggle[aria-expanded="true"] .pf-caret{ transform:rotate(180deg); }
+.pf-reset{
+  flex:0 0 auto; min-height:44px; padding:0 10px; border-radius:10px;
+  border:1px solid var(--line); background:transparent; color:var(--dim);
+  font:inherit; font-size:11.5px; font-weight:700; cursor:pointer;
+}
+.pf-reset[hidden]{ display:none; }
+.pf-body{ padding:0 12px 12px; border-top:1px solid var(--line); }
+.pf-body[hidden]{ display:none; }
+.pf-list{ list-style:none; margin:6px 0 0; padding:0; }
+.pf-item{ border-bottom:1px solid rgba(148,163,184,.12); }
+.pf-item:last-child{ border-bottom:0; }
+.pf-row{
+  display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 2px;
+  cursor:pointer; font-size:12.5px; line-height:1.35;
+}
+.pf-cb{ width:18px; height:18px; flex:0 0 18px; accent-color:#34d399; }
+.pf-item.is-done .pf-txt{ color:var(--dim); text-decoration:line-through; }
+.pf-note{ margin:8px 0 0; font-size:11px; line-height:1.4; color:var(--dim); word-break:keep-all; overflow-wrap:break-word; }
+
+/* 라이트 테마 보정 */
+html[data-theme="light"] .dc-light-tag.is-gold{ color:#8a5300; background:#fff4d6; border-color:#e7c77a; }
+html[data-theme="light"] .dc-light-tag.is-gold-dim{ color:#334155; background:#e2e8f0; border-color:#94a3b8; }
+html[data-theme="light"] .dc-light-tag.is-twilight{ color:#9b1c1c; background:#fee2e2; border-color:#fca5a5; }
+html[data-theme="light"] .dc-light-row.is-gold b{ color:#9a5b00; }
+html[data-theme="light"] .dc-light-row.is-warn b{ color:#b91c1c; }
+html[data-theme="light"] .dc-light-row em{ color:#9b1c1c; background:#fee2e2; }
+html[data-theme="light"] .pf-stat.is-done{ color:#0a6a4a; background:#dcfce7; border-color:#86efac; }
+html[data-theme="light"] .pf-item{ border-bottom-color:#dbe5f0; }
